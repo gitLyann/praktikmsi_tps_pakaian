@@ -1,101 +1,73 @@
-@extends('layouts.toko-shell', [
-    'title' => 'Katalog Produk',
+﻿@extends('layouts.toko-shell', [
+    'title' => 'Katalog',
     'activeNav' => 'katalog',
-    'heading' => 'Katalog Produk',
-    'subheading' => 'Temukan pakaian sesuai kebutuhan dan kebutuhanmu.',
+    'heading' => 'Katalog',
+    'subheading' => 'Temukan pakaian yang sesuai dengan gayamu.',
 ])
 
 @section('content')
     @php
-        // Emoji fallback per kategori, dipakai hanya bila produk tidak punya foto
         $emojiKategori = [
             'kaos' => '👕', 'kemeja' => '👔', 'baju' => '👕', 'celana' => '👖',
             'outerwear' => '🧥', 'jaket' => '🧥', 'hoodie' => '🧥', 'sweater' => '🧶',
-            'atasan' => '👕', 'bawahan' => '👖', 'aksesoris' => '🧣', 'sepatu' => '👟',
+            'atasan' => '👕', 'bawahan' => '👖', 'aksesoris' => '👜', 'sepatu' => '👟',
             'topi' => '🧢', 'tas' => '🎒', 'kacamata' => '🕶️',
         ];
     @endphp
 
     <div class="content-grid">
-        <!-- Lapisan gelap penutup panel filter -->
         <div class="filter-overlay" id="filterOverlay" hidden></div>
-
-        <!-- FILTER (panel lipat, ditangani server lewat query string) -->
         <aside class="filters" id="filterPanel" hidden>
             <form action="{{ route('toko.index') }}" method="GET" id="filterForm">
                 <div class="filter-head">
                     <h2>Filter Produk</h2>
                     <button type="button" class="x" id="filterClose" aria-label="Tutup filter">✕</button>
                 </div>
-
                 <label class="filter-search" for="search">
-                    <span aria-hidden="true">🔍</span>
+                    <span aria-hidden="true">⌕</span>
                     <input type="search" id="search" name="q" value="{{ $filters['q'] }}" placeholder="Cari produk..." autocomplete="off">
                 </label>
-
-                <button class="acc" type="button" data-acc="accKategori">Kategori <span>⌄</span></button>
+                <button class="acc" type="button" data-acc="accKategori" aria-expanded="true">Kategori <span>⌄</span></button>
                 <div class="checks" id="accKategori">
                     @foreach($filterOptions['kategori'] as $opt)
                         <label>
-                            <input type="checkbox" name="kategori[]" value="{{ $opt['value'] }}"
-                                   @checked(in_array($opt['value'], $filters['kategori'], true))>
+                            <input type="checkbox" name="kategori[]" value="{{ $opt['value'] }}" @checked(in_array($opt['value'], $filters['kategori'], true))>
                             {{ $opt['label'] }} <span class="opt-count">{{ $opt['count'] }}</span>
                         </label>
                     @endforeach
                 </div>
-
                 @if(! empty($filterOptions['jenis']))
                     <button class="acc" type="button" data-acc="accJenis">Jenis <span>⌄</span></button>
-                    <div class="checks" id="accJenis">
+                    <div class="checks" id="accJenis" hidden>
                         @foreach($filterOptions['jenis'] as $jenis)
-                            <label>
-                                <input type="checkbox" name="jenis[]" value="{{ $jenis }}"
-                                       @checked(in_array($jenis, $filters['jenis'], true))>
-                                {{ $jenis }}
-                            </label>
+                            <label><input type="checkbox" name="jenis[]" value="{{ $jenis }}" @checked(in_array($jenis, $filters['jenis'], true))> {{ $jenis }}</label>
                         @endforeach
                     </div>
                 @endif
-
                 @if(! empty($filterOptions['ukuran']))
                     <button class="acc" type="button" data-acc="accUkuran">Ukuran <span>⌄</span></button>
-                    <div class="checks" id="accUkuran">
+                    <div class="checks" id="accUkuran" hidden>
                         @foreach($filterOptions['ukuran'] as $ukuran)
-                            <label>
-                                <input type="checkbox" name="ukuran[]" value="{{ $ukuran }}"
-                                       @checked(in_array($ukuran, $filters['ukuran'], true))>
-                                {{ $ukuran }}
-                            </label>
+                            <label><input type="checkbox" name="ukuran[]" value="{{ $ukuran }}" @checked(in_array($ukuran, $filters['ukuran'], true))> {{ $ukuran }}</label>
                         @endforeach
                     </div>
                 @endif
-
                 @if(! empty($filterOptions['warna']))
                     <button class="acc" type="button" data-acc="accWarna">Warna <span>⌄</span></button>
-                    <div class="checks" id="accWarna">
+                    <div class="checks" id="accWarna" hidden>
                         @foreach($filterOptions['warna'] as $warna)
-                            <label>
-                                <input type="checkbox" name="warna[]" value="{{ $warna }}"
-                                       @checked(in_array($warna, $filters['warna'], true))>
-                                {{ $warna }}
-                            </label>
+                            <label><input type="checkbox" name="warna[]" value="{{ $warna }}" @checked(in_array($warna, $filters['warna'], true))> {{ $warna }}</label>
                         @endforeach
                     </div>
                 @endif
-
-                <button class="acc" type="button" data-acc="accHarga">Harga Produk <span>⌄</span></button>
+                <button class="acc" type="button" data-acc="accHarga" aria-expanded="true">Harga Produk <span>⌄</span></button>
                 <div class="checks" id="accHarga">
                     <div class="minmax">
-                        <input id="rMin" name="min" type="number" inputmode="numeric" min="0"
-                               value="{{ $filters['min'] ?? $filterOptions['harga_min'] }}"
-                               placeholder="{{ $filterOptions['harga_min'] }}" aria-label="Harga minimum">
+                        <input id="rMin" name="min" type="number" inputmode="numeric" min="0" value="{{ $filters['min'] ?? $filterOptions['harga_min'] }}" placeholder="{{ $filterOptions['harga_min'] }}" aria-label="Harga minimum">
                         <span>—</span>
-                        <input id="rMax" name="max" type="number" inputmode="numeric" min="0"
-                               value="{{ $filters['max'] ?? $filterOptions['harga_max'] }}"
-                               placeholder="{{ $filterOptions['harga_max'] }}" aria-label="Harga maksimum">
+                        <input id="rMax" name="max" type="number" inputmode="numeric" min="0" value="{{ $filters['max'] ?? $filterOptions['harga_max'] }}" placeholder="{{ $filterOptions['harga_max'] }}" aria-label="Harga maksimum">
                     </div>
                 </div>
-
                 <label class="filter-sort" for="urut">Urutkan</label>
                 <select id="urut" name="urut" class="filter-select">
                     <option value="terbaru" @selected($filters['urut'] === 'terbaru')>Terbaru</option>
@@ -103,46 +75,50 @@
                     <option value="termahal" @selected($filters['urut'] === 'termahal')>Harga tertinggi</option>
                     <option value="terlaris" @selected($filters['urut'] === 'terlaris')>Terlaris</option>
                 </select>
-
                 <button class="btn block" id="apply" type="submit">Terapkan</button>
                 <a class="btn block ghost" id="reset" href="{{ route('toko.index') }}">Reset</a>
             </form>
         </aside>
 
-        <!-- LIST -->
         <section class="list">
-            <div class="head">
-                <div class="crumb">
-                    <div class="crumb-top">
-                        <button type="button" class="btn-filter" id="filterOpen" aria-expanded="false" aria-controls="filterPanel">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="6" y2="6"/><line x1="7" x2="17" y1="12" y2="12"/><line x1="10" x2="14" y1="18" y2="18"/></svg>
-                            Filter @if($activeCount > 0)<span class="filter-badge">{{ $activeCount }}</span>@endif
-                        </button>
-                        <span class="crumb-text">Katalog › <b id="crumbFilter">Semua Produk</b></span>
-                    </div>
-                    <span class="count">Menampilkan <b id="count">{{ $products->count() }}</b> produk</span>
-                </div>
+            <div class="catalog-toolbar">
+                <form action="{{ route('toko.index') }}" method="GET" class="catalog-searchbar">
+                    @foreach($filters['kategori'] as $v)<input type="hidden" name="kategori[]" value="{{ $v }}">@endforeach
+                    @foreach($filters['jenis'] as $v)<input type="hidden" name="jenis[]" value="{{ $v }}">@endforeach
+                    @foreach($filters['ukuran'] as $v)<input type="hidden" name="ukuran[]" value="{{ $v }}">@endforeach
+                    @foreach($filters['warna'] as $v)<input type="hidden" name="warna[]" value="{{ $v }}">@endforeach
+                    @if($filters['min'] !== null)<input type="hidden" name="min" value="{{ $filters['min'] }}">@endif
+                    @if($filters['max'] !== null)<input type="hidden" name="max" value="{{ $filters['max'] }}">@endif
+                    <input type="hidden" name="urut" value="{{ $filters['urut'] }}">
+                    <span aria-hidden="true">⌕</span>
+                    <input type="search" name="q" value="{{ $filters['q'] }}" placeholder="Cari produk..." aria-label="Cari produk">
+                </form>
+                <button type="button" class="btn-filter" id="filterOpen" aria-expanded="false" aria-controls="filterPanel">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="6" y2="6"/><line x1="7" x2="17" y1="12" y2="12"/><line x1="10" x2="14" y1="18" y2="18"/></svg>
+                    Filter @if($activeCount > 0)<span class="filter-badge">{{ $activeCount }}</span>@endif
+                </button>
+                <div class="catalog-count">Menampilkan <b id="count">{{ $products->count() }}</b> produk</div>
             </div>
 
             @if($activeCount > 0)
                 <div class="active-chips" id="activeChips">
                     <span class="chips-label">Filter aktif:</span>
                     @if($filters['q'] !== '')
-                        <a class="chip" href="{{ $removeFilterUrl('q') }}">Cari: "{{ $filters['q'] }}" <span aria-hidden="true">✕</span></a>
+                        <a class="chip" href="{{ $removeFilterUrl('q') }}">Cari: "{{ $filters['q'] }}" <span aria-hidden="true">âœ•</span></a>
                     @endif
                     @foreach($chipLabels as $key => $label)
                         @foreach($filters[$key] as $value)
-                            <a class="chip" href="{{ $removeFilterUrl($key, $value) }}">{{ $label }}: {{ $value }} <span aria-hidden="true">✕</span></a>
+                            <a class="chip" href="{{ $removeFilterUrl($key, $value) }}">{{ $label }}: {{ $value }} <span aria-hidden="true">âœ•</span></a>
                         @endforeach
                     @endforeach
                     @if($filters['min'] !== null)
-                        <a class="chip" href="{{ $removeFilterUrl('min') }}">Min: Rp {{ number_format($filters['min'], 0, ',', '.') }} <span aria-hidden="true">✕</span></a>
+                        <a class="chip" href="{{ $removeFilterUrl('min') }}">Min: Rp {{ number_format($filters['min'], 0, ',', '.') }} <span aria-hidden="true">âœ•</span></a>
                     @endif
                     @if($filters['max'] !== null)
-                        <a class="chip" href="{{ $removeFilterUrl('max') }}">Max: Rp {{ number_format($filters['max'], 0, ',', '.') }} <span aria-hidden="true">✕</span></a>
+                        <a class="chip" href="{{ $removeFilterUrl('max') }}">Max: Rp {{ number_format($filters['max'], 0, ',', '.') }} <span aria-hidden="true">âœ•</span></a>
                     @endif
                     @if($filters['urut'] !== 'terbaru')
-                        <a class="chip" href="{{ $removeFilterUrl('urut') }}">Urut: {{ ucfirst($filters['urut']) }} <span aria-hidden="true">✕</span></a>
+                        <a class="chip" href="{{ $removeFilterUrl('urut') }}">Urut: {{ ucfirst($filters['urut']) }} <span aria-hidden="true">âœ•</span></a>
                     @endif
                     <a class="chip reset" id="resetChips" href="{{ route('toko.index') }}">Reset semua</a>
                 </div>
@@ -156,7 +132,6 @@
                     @endphp
                     <article class="card" data-buy="{{ $product->id }}">
                         <div class="thumb">
-                            {{-- Tombol favorit memakai fetch() supaya tidak me-reload katalog --}}
                             <button type="button" class="fav" data-fav="{{ route('toko.favorit.toggle', $product->id) }}"
                                     aria-pressed="{{ in_array($product->id, $favoritIds) ? 'true' : 'false' }}"
                                     aria-label="Tambahkan {{ $product->name }} ke favorit">
@@ -168,31 +143,29 @@
                                 {{ $emoji }}
                             @endif
                         </div>
-                        <h3><a href="{{ route('toko.show', $product->id) }}">{{ $product->name }}</a></h3>
-                        <p>{{ $kategoriNama ?: 'Tanpa kategori' }}{{ $product->type ? ' · ' . $product->type : '' }}{{ $product->color ? ' · ' . $product->color : '' }}</p>
-                        <div class="foot">
-                            <b>Rp {{ number_format($product->price, 0, ',', '.') }}</b>
-                            <span class="mini{{ $product->stock > 0 ? '' : ' out' }}">{{ $product->stock }} Pcs</span>
-                        </div>
-                        <div class="actions">
-                            {{-- Tombol "+ Keranjang" HANYA membuka modal; penyimpanan terjadi
-                                 setelah pengguna menekan "Masukkan keranjang" di dalam modal. --}}
-                            <button class="buy" type="button" data-cart-open="{{ $product->id }}"
-                                    data-name="{{ $product->name }}"
-                                    data-price="{{ (int) $product->price }}"
-                                    data-stock="{{ (int) $product->stock }}"
-                                    data-add-url="{{ $isPelanggan ? route('toko.cart.add', $product->id) : '' }}"
-                                    data-intent-url="{{ ! Auth::check() ? route('toko.cart.intent', $product->id) : '' }}"
-                                    data-return="{{ url()->current() }}"
-                                    @disabled($product->stock <= 0)>+ Keranjang</button>
-                            <button class="buy" type="button" data-buy-open="{{ $product->id }}"
-                                    data-buy-url="{{ route('toko.buy', ['product_id' => $product->id]) }}"
-                                    data-name="{{ $product->name }}"
-                                    data-price="{{ (int) $product->price }}"
-                                    data-stock="{{ (int) $product->stock }}"
-                                    @disabled($product->stock <= 0)>
-                                {{ $product->stock > 0 ? 'Beli Sekarang' : 'Stok Habis' }}
-                            </button>
+                        <div class="card-body">
+                            <p class="card-cat">{{ $kategoriNama ?: 'Koleksi' }}</p>
+                            <h3><a href="{{ route('toko.show', $product->id) }}">{{ $product->name }}</a></h3>
+                            <div class="foot">
+                                <b>Rp {{ number_format($product->price, 0, ',', '.') }}</b>
+                                <span class="mini{{ $product->stock > 0 ? '' : ' out' }}">{{ $product->stock }} Pcs</span>
+                            </div>
+                            <div class="actions">
+                                <button class="buy primary" type="button" data-buy-open="{{ $product->id }}"
+                                        data-buy-url="{{ route('toko.buy', ['product_id' => $product->id]) }}"
+                                        data-name="{{ $product->name }}"
+                                        data-price="{{ (int) $product->price }}"
+                                        data-stock="{{ (int) $product->stock }}"
+                                        @disabled($product->stock <= 0)>{{ $product->stock > 0 ? 'Beli Sekarang' : 'Stok Habis' }}</button>
+                                <button class="buy" type="button" data-cart-open="{{ $product->id }}"
+                                        data-name="{{ $product->name }}"
+                                        data-price="{{ (int) $product->price }}"
+                                        data-stock="{{ (int) $product->stock }}"
+                                        data-add-url="{{ $isPelanggan ? route('toko.cart.add', $product->id) : '' }}"
+                                        data-intent-url="{{ ! Auth::check() ? route('toko.cart.intent', $product->id) : '' }}"
+                                        data-return="{{ url()->current() }}"
+                                        @disabled($product->stock <= 0)>+ Keranjang</button>
+                            </div>
                         </div>
                     </article>
                 @empty
@@ -207,7 +180,7 @@
         <div class="modal-box">
             <div class="modal-head">
                 <h2 id="cartTitle">Tambah ke Keranjang</h2>
-                <button type="button" class="x" id="cartCancel" aria-label="Tutup">✕</button>
+                <button type="button" class="x" id="cartCancel" aria-label="Tutup">âœ•</button>
             </div>
             <div class="rowline"><span>Produk</span><b id="cName">-</b></div>
             <div class="rowline"><span>Harga Satuan</span><b id="cPrice">-</b></div>
@@ -219,7 +192,7 @@
             </form>
             <div class="modal-act">
                 <button class="btn ghost" type="button" id="cartBtnCancel">Batal</button>
-                <button class="btn orange" type="button" id="cartConfirm">Masukkan keranjang</button>
+                <button class="btn" type="button" id="cartConfirm">Masukkan keranjang</button>
             </div>
         </div>
     </div>
@@ -229,7 +202,7 @@
         <div class="modal-box">
             <div class="modal-head">
                 <h2 id="buyTitle">Konfirmasi Pembelian</h2>
-                <button type="button" class="x" id="buyCancel" aria-label="Tutup">✕</button>
+                <button type="button" class="x" id="buyCancel" aria-label="Tutup">âœ•</button>
             </div>
             <div class="rowline"><span>Produk</span><b id="mName">-</b></div>
             <div class="rowline"><span>Harga Satuan</span><b id="mPrice">-</b></div>
@@ -248,7 +221,7 @@
             </form>
             <div class="modal-act">
                 <button class="btn ghost" type="button" id="buyBtnCancel">Batal</button>
-                <button class="btn orange" type="button" id="buyConfirm">Konfirmasi Pembelian</button>
+                <button class="btn" type="button" id="buyConfirm">Konfirmasi Pembelian</button>
             </div>
         </div>
     </div>
@@ -457,3 +430,4 @@
         })();
     </script>
 @endpush
+

@@ -226,7 +226,7 @@
                                                         <td class="lm-score">1</td>
                                                     @elseif($columnIndex > $rowIndex)
                                                         <td>
-                                                            <input type="number" step="1" min="1" max="9"
+                                                            <input type="number" step="any" min="1" max="9"
                                                                 class="form-control form-control-sm text-center"
                                                                 name="values[{{ $matrix['cells'][$rowIndex][$columnIndex]['key'] }}]"
                                                                 value="{{ $matrix['cells'][$rowIndex][$columnIndex]['value'] !== null ? $matrix['cells'][$rowIndex][$columnIndex]['value'] : '' }}"

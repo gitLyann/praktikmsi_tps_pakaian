@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    La Mamora - Design System
    Satu sumber token visual untuk seluruh aplikasi (landing Phase 18,
    dashboard admin/staff, dashboard pelanggan, dan modul DSS).
@@ -13,73 +13,73 @@
    ========================================================================== */
 
 :root {
-    /* ---- Warna inti (dialihkan dari theme-baru.css) ---- */
-    --lm-primary: #aff33e;
-    --lm-primary-foreground: #000000;
-    --lm-primary-hover: #9bdb2f;
-    --lm-background: #fbfcf8;
-    --lm-foreground: #0f172a;
+    /* ---- Warna inti: palet hangat La Mamora (soft, rapi, tidak mencolok) ---- */
+    --lm-primary: #24324a;
+    --lm-primary-foreground: #ffffff;
+    --lm-primary-hover: #1a2638;
+    --lm-background: #fafaf8;
+    --lm-foreground: #24324a;
     --lm-card: #ffffff;
-    --lm-card-foreground: #0f172a;
+    --lm-card-foreground: #24324a;
     --lm-popover: #ffffff;
-    --lm-popover-foreground: #0f172a;
-    --lm-secondary: #334155;
+    --lm-popover-foreground: #24324a;
+    --lm-secondary: #4b5a6d;
     --lm-secondary-foreground: #f8fafc;
-    --lm-muted: #64748b;
-    --lm-muted-bg: #f1f5f9;
-    --lm-accent: #f0fdf4;
-    --lm-accent-foreground: #166534;
-    --lm-destructive: #ef4444;
-    --lm-border: #e2e8f0;
-    --lm-input: #e2e8f0;
-    --lm-ring: #aff33e;
+    --lm-muted: #6f7a8a;
+    --lm-muted-bg: #f3efe9;
+    --lm-accent: #ede7df;
+    --lm-accent-foreground: #7a6248;
+    --lm-destructive: #c6534c;
+    --lm-border: #e7e3dd;
+    --lm-input: #ddd7cf;
+    --lm-ring: #24324a;
     --lm-on-color: #ffffff;
     --lm-destructive-foreground: #ffffff;
-    --lm-topbar-bg: rgba(251, 252, 248, .88);
-    --lm-overlay: rgba(2, 6, 23, .5);
+    --lm-topbar-bg: rgba(250, 250, 248, .9);
+    --lm-overlay: rgba(36, 50, 74, .45);
 
     /* ---- Alias token lama (nama dipertahankan, nilai dialihkan) ---- */
     --lm-navy: var(--lm-foreground);
     --lm-navy-soft: var(--lm-secondary);
-    --lm-navy-hover: #020617;
+    --lm-navy-hover: #1a2638;
     --lm-sky: var(--lm-muted-bg);
-    --lm-sky-2: var(--lm-background);
-    --lm-surface: var(--lm-muted-bg);
-    --lm-orange: var(--lm-primary);
-    --lm-orange-hover: var(--lm-primary-hover);
+    --lm-sky-2: #f7f5f2;
+    --lm-surface: #f7f5f2;
+    --lm-orange: #b89b7a;
+    --lm-orange-hover: #a68967;
     --lm-line: var(--lm-border);
     --lm-white: var(--lm-card);
 
-    /* ---- Warna status (versi terang) ---- */
-    --lm-success: #15803d;
-    --lm-success-soft: #dcfce7;
-    --lm-danger: #dc2626;
-    --lm-danger-soft: #fee2e2;
-    --lm-warning: #b45309;
-    --lm-warning-soft: #fef3c7;
-    --lm-info: #2563eb;
-    --lm-info-soft: #dbeafe;
+    /* ---- Warna status (versi terang, lembut) ---- */
+    --lm-success: #4f7a5a;
+    --lm-success-soft: #e8efe9;
+    --lm-danger: #b85c57;
+    --lm-danger-soft: #f5e8e7;
+    --lm-warning: #9a7a46;
+    --lm-warning-soft: #f3ecdf;
+    --lm-info: #5f7896;
+    --lm-info-soft: #e8eef4;
 
     /* ---- Chart / status ---- */
-    --lm-chart-1: #aff33e;
-    --lm-chart-2: #334155;
-    --lm-chart-3: #22c55e;
-    --lm-chart-4: #64748b;
-    --lm-chart-5: #94a3b8;
+    --lm-chart-1: #24324a;
+    --lm-chart-2: #b89b7a;
+    --lm-chart-3: #7c8b6f;
+    --lm-chart-4: #8a9aab;
+    --lm-chart-5: #d5cec4;
 
     /* ---- Sidebar ---- */
     --lm-sidebar: #ffffff;
-    --lm-sidebar-foreground: #0f172a;
-    --lm-sidebar-accent: #f8fafc;
-    --lm-sidebar-accent-foreground: #0f172a;
-    --lm-sidebar-primary: #aff33e;
-    --lm-sidebar-primary-foreground: #000000;
-    --lm-sidebar-border: #f1f5f9;
-    --lm-sidebar-ring: #aff33e;
+    --lm-sidebar-foreground: #24324a;
+    --lm-sidebar-accent: #f3efe9;
+    --lm-sidebar-accent-foreground: #24324a;
+    --lm-sidebar-primary: #24324a;
+    --lm-sidebar-primary-foreground: #ffffff;
+    --lm-sidebar-border: #ece8e2;
+    --lm-sidebar-ring: #24324a;
 
     /* ---- Logo ---- */
-    --lm-logo-ring: var(--lm-primary);
-    --lm-logo-letter: var(--lm-foreground);
+    --lm-logo-ring: #24324A;
+    --lm-logo-letter: #24324A;
     --lm-logo-bg: transparent;
 
     /* ---- Tipografi ---- */
@@ -88,17 +88,17 @@
 
     /* ---- Radius ---- */
     --lm-radius-base: 1rem;
-    --lm-radius-sm: 9px;
+    --lm-radius-sm: 10px;
     --lm-radius: 12px;
     --lm-radius-lg: 18px;
-    --lm-radius-xl: 22px;
+    --lm-radius-xl: 24px;
     --lm-radius-pill: 99px;
 
-    /* ---- Shadow (offset-y 8px, blur 20px, opacity .05) ---- */
-    --lm-shadow-sm: 0 4px 12px rgba(15, 23, 42, .04);
-    --lm-shadow: 0 8px 20px rgba(15, 23, 42, .05);
-    --lm-shadow-lg: 0 8px 28px rgba(15, 23, 42, .08);
-    --lm-shadow-focus: 0 0 0 3px rgba(175, 243, 62, .35);
+    /* ---- Shadow ---- */
+    --lm-shadow-sm: 0 2px 8px rgba(36, 50, 74, .04);
+    --lm-shadow: 0 8px 24px rgba(36, 50, 74, .06);
+    --lm-shadow-lg: 0 16px 40px rgba(36, 50, 74, .1);
+    --lm-shadow-focus: 0 0 0 3px rgba(36, 50, 74, .12);
 
     /* ---- Spasi ---- */
     --lm-space-1: .25rem;
@@ -141,53 +141,53 @@
 :root {
     --bs-body-font-family: var(--lm-font);
     --bs-body-color: var(--lm-foreground);
-    --bs-body-color-rgb: 15, 23, 42;
+    --bs-body-color-rgb: 36, 50, 74;
     --bs-body-bg: var(--lm-background);
-    --bs-body-bg-rgb: 251, 252, 248;
+    --bs-body-bg-rgb: 250, 250, 248;
     --bs-secondary-color: var(--lm-muted);
-    --bs-secondary-color-rgb: 100, 116, 139;
+    --bs-secondary-color-rgb: 111, 122, 138;
     --bs-tertiary-color: var(--lm-muted);
-    --bs-tertiary-color-rgb: 100, 116, 139;
+    --bs-tertiary-color-rgb: 111, 122, 138;
     --bs-tertiary-bg: var(--lm-muted-bg);
     --bs-border-color: var(--lm-border);
-    --bs-border-color-translucent: rgba(15, 23, 42, .1);
+    --bs-border-color-translucent: rgba(36, 50, 74, .1);
     --bs-link-color: var(--lm-accent-foreground);
-    --bs-link-color-rgb: 22, 101, 52;
+    --bs-link-color-rgb: 122, 98, 72;
     --bs-link-hover-color: var(--lm-foreground);
     --bs-border-radius: var(--lm-radius-base);
     --bs-border-radius-sm: var(--lm-radius-sm);
     --bs-border-radius-lg: var(--lm-radius-lg);
     --bs-border-radius-pill: var(--lm-radius-pill);
     --bs-box-shadow: var(--lm-shadow);
-    --bs-focus-ring-color: rgba(175, 243, 62, .35);
+    --bs-focus-ring-color: rgba(36, 50, 74, .16);
     --bs-emphasis-color: var(--lm-foreground);
-    --bs-emphasis-color-rgb: 15, 23, 42;
+    --bs-emphasis-color-rgb: 36, 50, 74;
 
     /* Palet Bootstrap diarahkan ke token La Mamora. Nilai rgb dipakai utility
        rgba() milik Bootstrap (mis. bg-primary bg-opacity-10) sehingga opasitas
        tetap bekerja seperti semula. */
     --bs-primary: var(--lm-primary);
-    --bs-primary-rgb: 175, 243, 62;
-    --bs-primary-text-emphasis: #3f6212;
-    --bs-primary-bg-subtle: #f0fdf4;
-    --bs-primary-border-subtle: #bbf7d0;
+    --bs-primary-rgb: 36, 50, 74;
+    --bs-primary-text-emphasis: #24324a;
+    --bs-primary-bg-subtle: #ede7df;
+    --bs-primary-border-subtle: #d5cec4;
     --bs-secondary: var(--lm-secondary);
-    --bs-secondary-rgb: 51, 65, 85;
-    --bs-secondary-text-emphasis: #1e293b;
-    --bs-secondary-bg-subtle: #f1f5f9;
-    --bs-secondary-border-subtle: #e2e8f0;
+    --bs-secondary-rgb: 75, 90, 109;
+    --bs-secondary-text-emphasis: #24324a;
+    --bs-secondary-bg-subtle: #f3efe9;
+    --bs-secondary-border-subtle: #e7e3dd;
     --bs-dark: var(--lm-foreground);
-    --bs-dark-rgb: 15, 23, 42;
-    --bs-warning: var(--lm-primary);
-    --bs-warning-rgb: 175, 243, 62;
+    --bs-dark-rgb: 36, 50, 74;
+    --bs-warning: var(--lm-warning);
+    --bs-warning-rgb: 154, 122, 70;
     --bs-danger: var(--lm-danger);
-    --bs-danger-rgb: 220, 38, 38;
+    --bs-danger-rgb: 184, 92, 87;
     --bs-success: var(--lm-success);
-    --bs-success-rgb: 21, 128, 61;
+    --bs-success-rgb: 79, 122, 90;
     --bs-info: var(--lm-info);
-    --bs-info-rgb: 37, 99, 235;
+    --bs-info-rgb: 95, 120, 150;
     --bs-light: var(--lm-muted-bg);
-    --bs-light-rgb: 241, 245, 249;
+    --bs-light-rgb: 243, 239, 233;
 }
 
 /* ==========================================================================
@@ -199,88 +199,88 @@
 :root.dark,
 :root.lm-dark,
 :root[data-bs-theme="dark"] {
-    --lm-background: #020617;
-    --lm-foreground: #f8fafc;
-    --lm-card: #0f172a;
-    --lm-card-foreground: #f8fafc;
-    --lm-popover: #0f172a;
-    --lm-popover-foreground: #f8fafc;
-    --lm-secondary: #1e293b;
-    --lm-secondary-foreground: #f8fafc;
-    --lm-muted: #94a3b8;
-    --lm-muted-bg: #1e293b;
-    --lm-accent: #14532d;
-    --lm-accent-foreground: #aff33e;
-    --lm-destructive: #991b1b;
-    --lm-border: #1e293b;
-    --lm-input: #1e293b;
-    --lm-ring: #aff33e;
+    --lm-background: #1c2430;
+    --lm-foreground: #f4f1eb;
+    --lm-card: #242d3a;
+    --lm-card-foreground: #f4f1eb;
+    --lm-popover: #242d3a;
+    --lm-popover-foreground: #f4f1eb;
+    --lm-secondary: #334152;
+    --lm-secondary-foreground: #f4f1eb;
+    --lm-muted: #b7c0cb;
+    --lm-muted-bg: #2c3644;
+    --lm-accent: #3a4555;
+    --lm-accent-foreground: #e8ddd0;
+    --lm-destructive: #d47b76;
+    --lm-border: #364354;
+    --lm-input: #364354;
+    --lm-ring: #e8ddd0;
     --lm-destructive-foreground: #ffffff;
-    --lm-topbar-bg: rgba(2, 6, 23, .88);
-    --lm-overlay: rgba(0, 0, 0, .6);
+    --lm-topbar-bg: rgba(28, 36, 48, .88);
+    --lm-overlay: rgba(12, 16, 22, .55);
 
-    --lm-navy-hover: #e2e8f0;
+    --lm-navy-hover: #e8ddd0;
 
-    --lm-success: #4ade80;
-    --lm-success-soft: #14532d;
-    --lm-danger: #f87171;
-    --lm-danger-soft: #450a0a;
-    --lm-warning: #fbbf24;
-    --lm-warning-soft: #451a03;
-    --lm-info: #60a5fa;
-    --lm-info-soft: #172554;
+    --lm-success: #8fba98;
+    --lm-success-soft: #2d4033;
+    --lm-danger: #d47b76;
+    --lm-danger-soft: #453032;
+    --lm-warning: #d2b07b;
+    --lm-warning-soft: #453c2d;
+    --lm-info: #9fb6cc;
+    --lm-info-soft: #2f3d4d;
 
-    --lm-chart-1: #aff33e;
-    --lm-chart-2: #3b82f6;
-    --lm-chart-3: #22c55e;
-    --lm-chart-4: #a855f7;
-    --lm-chart-5: #f59e0b;
+    --lm-chart-1: #e8ddd0;
+    --lm-chart-2: #b89b7a;
+    --lm-chart-3: #8fba98;
+    --lm-chart-4: #9fb6cc;
+    --lm-chart-5: #d2b07b;
 
-    --lm-sidebar: #020617;
-    --lm-sidebar-foreground: #f8fafc;
-    --lm-sidebar-accent: #1e293b;
-    --lm-sidebar-accent-foreground: #f8fafc;
-    --lm-sidebar-primary: #aff33e;
-    --lm-sidebar-primary-foreground: #020617;
-    --lm-sidebar-border: #1e293b;
-    --lm-sidebar-ring: #aff33e;
+    --lm-sidebar: #202938;
+    --lm-sidebar-foreground: #f4f1eb;
+    --lm-sidebar-accent: #2d3848;
+    --lm-sidebar-accent-foreground: #f4f1eb;
+    --lm-sidebar-primary: #e8ddd0;
+    --lm-sidebar-primary-foreground: #24324a;
+    --lm-sidebar-border: #364354;
+    --lm-sidebar-ring: #e8ddd0;
 
-    --lm-logo-ring: var(--lm-primary);
-    --lm-logo-letter: var(--lm-foreground);
+    --lm-logo-ring: #F4F1EB;
+    --lm-logo-letter: #F4F1EB;
     --lm-logo-bg: transparent;
 
-    --lm-shadow-sm: 0 2px 8px rgba(0, 0, 0, .25);
-    --lm-shadow: 0 8px 20px rgba(0, 0, 0, .35);
-    --lm-shadow-lg: 0 12px 32px rgba(0, 0, 0, .45);
-    --lm-shadow-focus: 0 0 0 3px rgba(175, 243, 62, .4);
+    --lm-shadow-sm: 0 2px 8px rgba(0, 0, 0, .22);
+    --lm-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+    --lm-shadow-lg: 0 16px 40px rgba(0, 0, 0, .34);
+    --lm-shadow-focus: 0 0 0 3px rgba(232, 221, 208, .28);
 
     --bs-body-color: var(--lm-foreground);
-    --bs-body-color-rgb: 248, 250, 252;
+    --bs-body-color-rgb: 244, 241, 235;
     --bs-body-bg: var(--lm-background);
-    --bs-body-bg-rgb: 2, 6, 23;
+    --bs-body-bg-rgb: 28, 36, 48;
     --bs-secondary-color: var(--lm-muted);
-    --bs-secondary-color-rgb: 148, 163, 184;
+    --bs-secondary-color-rgb: 183, 192, 203;
     --bs-tertiary-color: var(--lm-muted);
-    --bs-tertiary-color-rgb: 148, 163, 184;
+    --bs-tertiary-color-rgb: 183, 192, 203;
     --bs-tertiary-bg: var(--lm-muted-bg);
     --bs-border-color: var(--lm-border);
-    --bs-border-color-translucent: rgba(226, 232, 240, .12);
+    --bs-border-color-translucent: rgba(244, 241, 235, .12);
     --bs-link-color: var(--lm-accent-foreground);
-    --bs-link-color-rgb: 175, 243, 62;
-    --bs-link-hover-color: #d9f99d;
+    --bs-link-color-rgb: 232, 221, 208;
+    --bs-link-hover-color: #ffffff;
     --bs-emphasis-color: var(--lm-foreground);
-    --bs-emphasis-color-rgb: 248, 250, 252;
-    --bs-primary-text-emphasis: #d9f99d;
-    --bs-primary-bg-subtle: #1a2e05;
-    --bs-primary-border-subtle: #3f6212;
-    --bs-secondary-text-emphasis: #e2e8f0;
-    --bs-secondary-bg-subtle: #0f172a;
-    --bs-secondary-border-subtle: #1e293b;
-    --bs-dark: #f8fafc;
-    --bs-dark-rgb: 248, 250, 252;
-    --bs-light: #1e293b;
-    --bs-light-rgb: 30, 41, 59;
-    --bs-focus-ring-color: rgba(175, 243, 62, .4);
+    --bs-emphasis-color-rgb: 244, 241, 235;
+    --bs-primary-text-emphasis: #e8ddd0;
+    --bs-primary-bg-subtle: #2f3949;
+    --bs-primary-border-subtle: #4a596d;
+    --bs-secondary-text-emphasis: #f4f1eb;
+    --bs-secondary-bg-subtle: #2c3644;
+    --bs-secondary-border-subtle: #364354;
+    --bs-dark: #f4f1eb;
+    --bs-dark-rgb: 244, 241, 235;
+    --bs-light: #2c3644;
+    --bs-light-rgb: 44, 54, 68;
+    --bs-focus-ring-color: rgba(232, 221, 208, .28);
 }
 
 body.lm-dashboard {
@@ -1054,7 +1054,7 @@ body.lm-dashboard .sidebar-nav .nav-link.active {
     background-color: var(--lm-sidebar-primary);
     color: var(--lm-sidebar-primary-foreground);
     font-weight: 700;
-    box-shadow: 0 4px 12px rgba(175, 243, 62, .3);
+    box-shadow: 0 4px 12px rgba(232, 221, 208, .28);
 }
 
 body.lm-dashboard .sidebar-nav .nav-link i {
@@ -1108,7 +1108,7 @@ body.lm-dashboard .sidebar-overlay.show {
 }
 
 /* ==========================================================================
-   UI Kit — HeroUI-inspired dashboard layer
+   UI Kit â€” HeroUI-inspired dashboard layer
    ========================================================================== */
 
 :root {
@@ -1119,7 +1119,7 @@ body.lm-dashboard .sidebar-overlay.show {
     --ui-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 10px 28px -20px rgba(15, 23, 42, .35);
     --ui-shadow-hover: 0 2px 6px rgba(15, 23, 42, .06), 0 18px 36px -24px rgba(15, 23, 42, .45);
     --ui-ease: 150ms cubic-bezier(.2, .8, .2, 1);
-    --ui-focus: 0 0 0 3px rgba(175, 243, 62, .38);
+    --ui-focus: 0 0 0 3px rgba(36, 50, 74, .14);
     --ui-success-fg: #166534;
     --ui-danger-fg: #b91c1c;
     --ui-info-fg: #1d4ed8;
@@ -1296,7 +1296,7 @@ body.lm-dashboard .btn-primary,
     background-color: var(--lm-primary);
     border-color: var(--lm-primary);
     color: var(--lm-primary-foreground);
-    box-shadow: 0 8px 18px -14px rgba(175, 243, 62, .95);
+    box-shadow: 0 8px 18px -14px rgba(36, 50, 74, .28);
 }
 
 body.lm-dashboard .btn-primary:hover,
@@ -1877,7 +1877,7 @@ body.lm-dashboard .sidebar .nav-link:hover {
 body.lm-dashboard .sidebar .nav-link.active {
     background-color: var(--lm-primary);
     color: var(--lm-primary-foreground);
-    box-shadow: 0 8px 18px -14px rgba(175, 243, 62, .95);
+    box-shadow: 0 8px 18px -14px rgba(36, 50, 74, .28);
 }
 
 body.lm-dashboard .sidebar .nav-link:focus-visible {
@@ -1923,4 +1923,183 @@ body.lm-dashboard .dashboard-section {
     body.lm-dashboard .table thead th {
         position: static;
     }
+}
+
+/* Dark mode fixes for dashboard/staff */
+:root.dark body.lm-dashboard, :root.lm-dark body.lm-dashboard, :root[data-bs-theme="dark"] body.lm-dashboard { color:#f4f1eb; background-color:#1c2430; }
+:root.dark body.lm-dashboard .text-muted, :root.lm-dark body.lm-dashboard .text-muted, :root[data-bs-theme="dark"] body.lm-dashboard .text-muted { color:#b7c0cb !important; }
+:root.dark body.lm-dashboard .card, :root.lm-dark body.lm-dashboard .card, :root[data-bs-theme="dark"] body.lm-dashboard .card,
+:root.dark body.lm-dashboard .card-header, :root.lm-dark body.lm-dashboard .card-header, :root[data-bs-theme="dark"] body.lm-dashboard .card-header,
+:root.dark body.lm-dashboard .card-footer, :root.lm-dark body.lm-dashboard .card-footer, :root[data-bs-theme="dark"] body.lm-dashboard .card-footer { background-color:#242d3a; border-color:#364354; color:#f4f1eb; }
+:root.dark body.lm-dashboard .table, :root.lm-dark body.lm-dashboard .table, :root[data-bs-theme="dark"] body.lm-dashboard .table { --bs-table-color:#f4f1eb; --bs-table-bg:transparent; --bs-table-border-color:#364354; --bs-table-hover-bg:#2c3644; --bs-table-hover-color:#f4f1eb; --bs-table-striped-bg:#2c3644; --bs-table-striped-color:#f4f1eb; color:#f4f1eb; }
+:root.dark body.lm-dashboard .table thead th, :root.lm-dark body.lm-dashboard .table thead th, :root[data-bs-theme="dark"] body.lm-dashboard .table thead th { color:#b7c0cb; background-color:#2c3644; border-bottom-color:#364354; }
+:root.dark body.lm-dashboard .table td, :root.dark body.lm-dashboard .table th, :root.lm-dark body.lm-dashboard .table td, :root.lm-dark body.lm-dashboard .table th, :root[data-bs-theme="dark"] body.lm-dashboard .table td, :root[data-bs-theme="dark"] body.lm-dashboard .table th { border-color:#364354; color:#f4f1eb; }
+:root.dark body.lm-dashboard .form-label, :root.lm-dark body.lm-dashboard .form-label, :root[data-bs-theme="dark"] body.lm-dashboard .form-label { color:#dce3ec; }
+:root.dark body.lm-dashboard .form-control, :root.dark body.lm-dashboard .form-select, :root.lm-dark body.lm-dashboard .form-control, :root.lm-dark body.lm-dashboard .form-select, :root[data-bs-theme="dark"] body.lm-dashboard .form-control, :root[data-bs-theme="dark"] body.lm-dashboard .form-select { background-color:#2c3644; border-color:#4a596d; color:#f4f1eb; }
+:root.dark body.lm-dashboard .form-control::placeholder, :root.lm-dark body.lm-dashboard .form-control::placeholder, :root[data-bs-theme="dark"] body.lm-dashboard .form-control::placeholder { color:#8a95a3; }
+:root.dark body.lm-dashboard .btn-outline-primary, :root.dark body.lm-dashboard .btn-outline-warning, :root.lm-dark body.lm-dashboard .btn-outline-primary, :root.lm-dark body.lm-dashboard .btn-outline-warning, :root[data-bs-theme="dark"] body.lm-dashboard .btn-outline-primary, :root[data-bs-theme="dark"] body.lm-dashboard .btn-outline-warning { color:#e8ddd0; border-color:#8f9bb0; }
+:root.dark body.lm-dashboard .sidebar, :root.lm-dark body.lm-dashboard .sidebar, :root[data-bs-theme="dark"] body.lm-dashboard .sidebar { background-color:#202938; border-color:#364354; }
+:root.dark body.lm-dashboard .sidebar-nav .nav-link, :root.lm-dark body.lm-dashboard .sidebar-nav .nav-link, :root[data-bs-theme="dark"] body.lm-dashboard .sidebar-nav .nav-link { color:#dce3ec; }
+:root.dark body.lm-dashboard .sidebar-nav .nav-link:hover, :root.lm-dark body.lm-dashboard .sidebar-nav .nav-link:hover, :root[data-bs-theme="dark"] body.lm-dashboard .sidebar-nav .nav-link:hover { background-color:#2d3848; color:#f4f1eb; }
+:root.dark body.lm-dashboard .sidebar-nav .nav-link.active, :root.lm-dark body.lm-dashboard .sidebar-nav .nav-link.active, :root[data-bs-theme="dark"] body.lm-dashboard .sidebar-nav .nav-link.active { background-color:#e8ddd0; color:#24324a; }
+:root.dark body.lm-dashboard .sidebar-brand, :root.lm-dark body.lm-dashboard .sidebar-brand, :root[data-bs-theme="dark"] body.lm-dashboard .sidebar-brand { color:#f4f1eb; }
+:root.dark .lm-badge-neutral, :root.lm-dark .lm-badge-neutral, :root[data-bs-theme="dark"] .lm-badge-neutral { background:#334152; color:#dce3ec; }
+:root.dark .lm-page-title, :root.dark .lm-section-title, :root.lm-dark .lm-page-title, :root.lm-dark .lm-section-title, :root[data-bs-theme="dark"] .lm-page-title, :root[data-bs-theme="dark"] .lm-section-title { color:#f4f1eb; }
+:root.dark .lm-page-subtitle, :root.dark .lm-section-subtitle, :root.lm-dark .lm-page-subtitle, :root.lm-dark .lm-section-subtitle, :root[data-bs-theme="dark"] .lm-page-subtitle, :root[data-bs-theme="dark"] .lm-section-subtitle { color:#b7c0cb; }
+
+/* ==========================================================================
+   DARK MODE - PERBAIKAN KONTRAS (staff & admin)
+   --------------------------------------------------------------------------
+   Akar masalah: token --lm-primary tetap navy (#24324a) di mode gelap, jadi
+   .text-primary / .bg-primary / badge navy hilang di atas latar gelap, dan
+   --bs-dark dibalik jadi krem sehingga .text-dark pada badge kuning/biru
+   (bg-warning, bg-info, bg-light) menjadi krem-di-atas-terang.
+   ========================================================================== */
+:root.dark, :root.lm-dark, :root[data-bs-theme="dark"] {
+    --lm-primary: #e8ddd0;
+    --lm-primary-foreground: #1c2430;
+    --lm-primary-hover: #f4f1eb;
+    --bs-primary: #e8ddd0;
+    --bs-primary-rgb: 232, 221, 208;
+    --bs-heading-color: #f4f1eb;
+    --bs-link-color: #e8ddd0;
+    --bs-link-hover-color: #ffffff;
+    --bs-secondary-color: #b7c0cb;
+    --bs-secondary-color-rgb: 183, 192, 203;
+    --bs-form-valid-color: #8fd0a0;
+    --bs-form-invalid-color: #f0908a;
+    --bs-form-invalid-border-color: #d47b76;
+}
+
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard {
+    --bs-body-color: #f4f1eb;
+    color: #f4f1eb;
+}
+
+/* Judul & teks dasar */
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6, .card-title, .modal-title, .fw-bold, .fw-semibold, label, legend, strong, b, dt) {
+    color: #f4f1eb;
+}
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(small, .small, .form-text, .form-check-label, .card-text, figcaption, caption) {
+    color: #c9d1db;
+}
+
+/* Utilitas teks Bootstrap */
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(.text-dark, .text-black, .text-body, .link-dark) { color: #f4f1eb !important; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(.text-secondary, .text-muted, .text-body-secondary) { color: #b7c0cb !important; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .text-primary { color: #e8ddd0 !important; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .text-danger { color: #f0908a !important; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .text-success { color: #8fd0a0 !important; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .text-warning { color: #e6c27f !important; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .text-info { color: #9fc6e6 !important; }
+
+/* Permukaan terang -> permukaan gelap */
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(.bg-white, .bg-light, .bg-body, .bg-body-tertiary, .bg-body-secondary) {
+    background-color: #2c3644 !important;
+    color: #f4f1eb;
+}
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .bg-dark:not([class*="bg-opacity"]) {
+    background-color: #3a4555 !important;
+    color: #f4f1eb !important;
+}
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .bg-dark:not([class*="bg-opacity"]) .text-white { color: #f4f1eb !important; }
+
+/* Badge: warna latar tetap, teks dipastikan terbaca */
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .badge:is(.bg-warning, .bg-info, .bg-light, .bg-white),
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .badge:is(.bg-warning, .bg-info, .bg-light, .bg-white) .text-dark,
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .badge:is(.bg-warning, .bg-info, .bg-light, .bg-white).text-dark {
+    color: #1c2430 !important;
+}
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .badge:is(.bg-success, .bg-danger, .bg-secondary) { color: #ffffff !important; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .bg-primary:not([class*="bg-opacity"]),
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .bg-primary:not([class*="bg-opacity"]) .text-white {
+    color: #1c2430 !important;
+}
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .bg-primary[class*="bg-opacity"] { color: #e8ddd0; }
+
+/* Tabel */
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(.table-light, thead.table-light, .table > thead.table-light > tr > th) {
+    --bs-table-bg: #2c3644;
+    --bs-table-color: #dce3ec;
+    --bs-table-border-color: #364354;
+    background-color: #2c3644 !important;
+    color: #dce3ec !important;
+    border-color: #364354 !important;
+}
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .table :is(td, th) { color: #f4f1eb; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .table thead th { color: #dce3ec; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .table .text-muted,
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .table small { color: #b7c0cb !important; }
+
+/* Form */
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(.form-control, .form-select, .input-group-text, textarea) {
+    background-color: #2c3644;
+    border-color: #4a596d;
+    color: #f4f1eb;
+}
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(.form-control:disabled, .form-control[readonly], .form-select:disabled) {
+    background-color: #242d3a;
+    color: #b7c0cb;
+    opacity: 1;
+}
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .form-select option { background: #242d3a; color: #f4f1eb; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .invalid-feedback { color: #f0908a; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(.form-control, .form-select):focus {
+    background-color: #2c3644;
+    color: #ffffff;
+    border-color: #e8ddd0;
+}
+
+/* Tombol */
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(.btn-outline-secondary, .btn-outline-info, .btn-outline-danger, .btn-outline-warning, .btn-outline-primary) {
+    color: #e8ddd0;
+    border-color: #6a7a90;
+}
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(.btn-outline-secondary, .btn-outline-info, .btn-outline-danger, .btn-outline-warning, .btn-outline-primary):hover {
+    background-color: #e8ddd0;
+    border-color: #e8ddd0;
+    color: #1c2430;
+}
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .btn-outline-danger { color: #f0908a; border-color: #d47b76; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .btn-outline-danger:hover { background-color: #d47b76; border-color: #d47b76; color: #1c2430; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .btn-primary { color: #1c2430; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .btn-close { filter: invert(1) grayscale(1) brightness(1.6); }
+
+/* Alert, modal, dropdown, overlay produk */
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .alert { color: #f4f1eb; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(.modal-content, .dropdown-menu, .list-group-item, .popover) {
+    background-color: #242d3a;
+    color: #f4f1eb;
+    border-color: #364354;
+}
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .dropdown-item { color: #f4f1eb; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .dropdown-item:hover { background-color: #2d3848; color: #ffffff; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .produk-overlay-box { background: #242d3a; color: #f4f1eb; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard :is(.produk-detail-deskripsi, .produk-detail-fallback, .produk-detail-kosong) { color: #c9d1db; }
+
+/* Sidebar: badge peran + label seksi + avatar */
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .sidebar .nav-section-label { color: #9aa6b5; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .sidebar .badge.bg-primary { background-color: #e8ddd0 !important; color: #1c2430 !important; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .sidebar-brand,
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .sidebar-brand span { color: #f4f1eb; }
+
+/* Topbar */
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .lm-topbar-title { color: #f4f1eb; }
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .lm-topbar-eyebrow { color: #b7c0cb; }
+
+/* ==========================================================================
+   DARK MODE - LATAR AREA KONTEN DASHBOARD (admin & staff)
+   --------------------------------------------------------------------------
+   Akar masalah: token --lm-sky-2 / --lm-surface / --lm-sky tidak punya nilai
+   gelap, sehingga .main-content tetap krem sementara teks judul (Dashboard
+   Staff / Dashboard Manager) sudah terang dan jadi hampir tak terlihat.
+   ========================================================================== */
+:root.dark, :root.lm-dark, :root[data-bs-theme="dark"] {
+    --lm-sky-2: #1c2430;
+    --lm-surface: #1c2430;
+    --lm-sky: #2c3644;
+}
+:is(:root.dark, :root.lm-dark, :root[data-bs-theme="dark"]) body.lm-dashboard .main-content {
+    background-color: #1c2430;
+    color: #f4f1eb;
 }

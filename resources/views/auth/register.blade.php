@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -47,8 +47,9 @@
         </p>
 
         <div class="lm-auth-back">
-            <a href="{{ route('landing') }}">← Kembali ke halaman utama</a>
+            <a href="{{ route('landing') }}">â† Kembali ke halaman utama</a>
         </div>
     </div>
 </body>
 </html>
+

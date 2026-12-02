@@ -1,20 +1,20 @@
-@extends('layouts.toko-shell', [
+﻿@extends('layouts.toko-shell', [
     'title' => $product->name,
     'activeNav' => 'katalog',
     'heading' => 'Detail Produk',
-    'subheading' => 'Lihat deskripsi lengkap sebelum menambahkan produk ke favorit.',
+    'subheading' => 'Lihat informasi produk sebelum membeli.',
 ])
 
 @section('content')
     <a href="{{ route('toko.index') }}" class="back">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-        Kembali ke Katalog
+        <span>Kembali ke Katalog</span>
     </a>
 
     @php
         $emojiKategori = [
             'kaos' => '👕', 'kemeja' => '👔', 'celana' => '👖', 'jaket' => '🧥',
-            'hoodie' => '🧥', 'atasan' => '👕', 'bawahan' => '👖', 'aksesoris' => '🧢',
+            'hoodie' => '🧥', 'atasan' => '👕', 'bawahan' => '👖', 'aksesoris' => '👜',
             'sepatu' => '👟', 'topi' => '🧢', 'tas' => '🎒', 'kacamata' => '🕶️',
         ];
         $kategoriNama = $product->category->name ?? '';
@@ -31,38 +31,15 @@
         </div>
 
         <div class="info">
-            <div class="crumbs">
-                Katalog › <a href="{{ route('toko.index') }}">Semua Produk</a> › <b>{{ $product->name }}</b>
-            </div>
+            @if($kategoriNama)
+                <div class="tags"><span class="tag cat">{{ $kategoriNama }}</span></div>
+            @endif
 
             <h2>{{ $product->name }}</h2>
 
-            <div class="tags">
-                @if($kategoriNama)
-                    <span class="tag cat">{{ $kategoriNama }}</span>
-                @endif
-                @if($product->type)
-                    <span class="tag">{{ $product->type }}</span>
-                @endif
-                @if($product->color)
-                    <span class="tag">{{ $product->color }}</span>
-                @endif
-                @if($product->size)
-                    <span class="tag">Ukuran {{ $product->size }}</span>
-                @endif
-            </div>
-
             <div class="price">Rp {{ number_format($product->price, 0, ',', '.') }}</div>
-            <div class="stockline {{ $product->stock > 0 ? 'ok' : 'out' }}">
-                @if($product->stock > 0)
-                    Stok tersedia: {{ $product->stock }} pcs
-                @else
-                    Stok habis
-                @endif
-            </div>
 
             <div class="desc">
-                <h3>Deskripsi Produk</h3>
                 @if($product->description)
                     <p>{{ $product->description }}</p>
                 @else
@@ -71,37 +48,41 @@
             </div>
 
             <div class="specs">
-                <div class="spec"><small>Kategori</small><b>{{ $kategoriNama ?: '-' }}</b></div>
-                <div class="spec"><small>Type</small><b>{{ $product->type ?? '-' }}</b></div>
-                <div class="spec"><small>Ukuran</small><b>{{ $product->size ?? '-' }}</b></div>
-                <div class="spec"><small>Warna</small><b>{{ $product->color ?? '-' }}</b></div>
+                <div class="spec"><small>Warna</small><b>{{ $product->color ?: '-' }}</b></div>
+                <div class="spec"><small>Ukuran</small><b>{{ $product->size ?: '-' }}</b></div>
+                @if($product->type)
+                    <div class="spec"><small>Tipe</small><b>{{ $product->type }}</b></div>
+                @endif
+                <div class="spec">
+                    <small>Stok</small>
+                    <b class="{{ $product->stock > 0 ? '' : 'out' }}">{{ $product->stock > 0 ? $product->stock . ' pcs' : 'Habis' }}</b>
+                </div>
             </div>
 
             <div class="actions">
-                @if($isPelanggan)
-                    <form action="{{ route('toko.cart.add', $product) }}" method="POST" style="display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap">
-                        @csrf
-                        <input type="number" name="quantity" value="1" min="1" max="{{ $product->stock }}" style="width:90px;padding:10px 12px;border-radius:12px;border:1px solid var(--lm-line)">
-                        <button class="btn orange" type="submit" @if($product->stock < 1) disabled @endif>Tambah ke Keranjang</button>
-                    </form>
-                @elseif(! Auth::check())
-                    <form action="{{ route('toko.cart.intent', $product->id) }}" method="POST" style="display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap">
-                        @csrf
-                        <input type="hidden" name="quantity" value="1">
-                        <input type="hidden" name="return_to" value="{{ url()->current() }}">
-                        <button class="btn orange" type="submit" @if($product->stock < 1) disabled @endif>Tambah ke Keranjang</button>
-                    </form>
-                @endif
-                <button type="button" class="fav lg" data-fav="{{ route('toko.favorit.toggle', $product->id) }}" aria-pressed="{{ $sudahFavorit ? 'true' : 'false' }}" aria-label="{{ $sudahFavorit ? 'Hapus dari favorit' : 'Tambahkan ke favorit' }}">
-                    <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
-                </button>
                 <button type="button" class="btn" id="detailBuy" @disabled($product->stock <= 0)
                         data-name="{{ $product->name }}"
                         data-price="{{ (int) $product->price }}"
                         data-stock="{{ (int) $product->stock }}">
                     {{ $product->stock > 0 ? 'Beli Sekarang' : 'Stok Habis' }}
                 </button>
-                <a href="{{ route('toko.favorit') }}" class="btn ghost">Lihat Favorit</a>
+                @if($isPelanggan)
+                    <form action="{{ route('toko.cart.add', $product) }}" method="POST" class="detail-cart-form">
+                        @csrf
+                        <input type="number" name="quantity" value="1" min="1" max="{{ $product->stock }}" aria-label="Jumlah" @if($product->stock < 1) disabled @endif>
+                        <button class="btn ghost" type="submit" @if($product->stock < 1) disabled @endif>+ Keranjang</button>
+                    </form>
+                @elseif(! Auth::check())
+                    <form action="{{ route('toko.cart.intent', $product->id) }}" method="POST" class="detail-cart-form">
+                        @csrf
+                        <input type="hidden" name="quantity" value="1">
+                        <input type="hidden" name="return_to" value="{{ url()->current() }}">
+                        <button class="btn ghost" type="submit" @if($product->stock < 1) disabled @endif>+ Keranjang</button>
+                    </form>
+                @endif
+                <button type="button" class="fav lg" data-fav="{{ route('toko.favorit.toggle', $product->id) }}" aria-pressed="{{ $sudahFavorit ? 'true' : 'false' }}" aria-label="{{ $sudahFavorit ? 'Hapus dari favorit' : 'Tambahkan ke favorit' }}">
+                    <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                </button>
             </div>
         </div>
     </div>
@@ -225,3 +206,5 @@
         })();
     </script>
 @endpush
+
+

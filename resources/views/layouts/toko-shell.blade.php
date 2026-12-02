@@ -90,11 +90,10 @@
                         @endif
                     </a>
                 @endif
-                <button class="ic alert" aria-label="Notifikasi">🔔</button>
                 <button class="ic" data-theme-toggle aria-label="Aktifkan mode gelap" aria-pressed="false" title="Mode gelap"><span data-theme-icon>☾</span></button>
                 <button type="button" class="user" id="profileBtn" aria-haspopup="dialog" aria-expanded="false">
                     <span class="avatar">{{ Str::upper(Str::substr(Auth::user()->name ?? 'P', 0, 1)) }}</span>
-                    <span>
+                    <span class="user-meta">
                         <b>{{ Str::limit(Auth::user()->name ?? 'Pelanggan', 14) }}</b>
                         <small>{{ ucfirst(Auth::user()->role ?? 'pelanggan') }}</small>
                     </span>
@@ -171,7 +170,7 @@
                     <small style="opacity:.75">Siap membantu Anda 24/7</small>
                 </div>
             </div>
-            <button type="button" class="btn btn-sm btn-light" style="color:var(--lm-primary-foreground)" onclick="toggleChatbot()" aria-label="Tutup Chatbot">✕</button>
+            <button type="button" class="btn btn-sm btn-light" onclick="toggleChatbot()" aria-label="Tutup Chatbot">✕</button>
         </div>
 
         <div class="chatbot-messages" id="chatbotMessages" role="log" aria-live="polite">

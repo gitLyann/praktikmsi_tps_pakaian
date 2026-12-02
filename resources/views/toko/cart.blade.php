@@ -1,8 +1,8 @@
 @extends('layouts.toko-shell', [
-    'title' => 'Keranjang Belanja',
+    'title' => 'Keranjang',
     'activeNav' => 'keranjang',
-    'heading' => 'Keranjang Belanja',
-    'subheading' => 'Produk yang sudah kamu pilih sebelum checkout.',
+    'heading' => 'Keranjang',
+    'subheading' => 'Periksa item sebelum checkout.',
 ])
 
 @section('content')
@@ -18,7 +18,7 @@
 
     <a href="{{ route('toko.index') }}" class="back">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-        Kembali ke Katalog
+        <span>Kembali ke Katalog</span>
     </a>
 
     @if($items->isEmpty())
@@ -33,84 +33,72 @@
             </div>
         </div>
     @else
-        <div class="summary">
-            <div class="sum">
-                <small>Jenis Produk</small>
-                <b>{{ $items->count() }}</b>
-            </div>
-            <div class="sum">
-                <small>Total Item</small>
-                <b>{{ $items->sum('quantity') }}</b>
-            </div>
-            <div class="sum accent">
-                <small>Total Belanja</small>
-                <b>Rp {{ number_format($total, 0, ',', '.') }}</b>
-            </div>
-        </div>
-
-        <div class="list">
-            @foreach($items as $item)
-                @php
-                    $produk = $item->product;
-                    $kategoriNama = strtolower((string) ($produk?->category?->name ?? ''));
-                    $emoji = $emojiKategori[$kategoriNama] ?? '👕';
-                @endphp
-                <article class="item cart-item">
-                    <div class="thumb">
-                        @if($produk?->image)
-                            <img src="{{ $produk->image_url }}" alt="{{ $produk->name }}" loading="lazy">
-                        @else
-                            {{ $emoji }}
-                        @endif
-                    </div>
-                    <div>
-                        <h3>{{ $produk?->name ?? 'Produk tidak tersedia' }}</h3>
-                        <div class="sub">
-                            {{ $produk?->type ?? '-' }} · {{ $produk?->size ?? '-' }} · {{ $produk?->color ?? '-' }}
+        <div class="cart-layout">
+            <div class="list">
+                @foreach($items as $item)
+                    @php
+                        $produk = $item->product;
+                        $kategoriNama = strtolower((string) ($produk?->category?->name ?? ''));
+                        $emoji = $emojiKategori[$kategoriNama] ?? '👕';
+                    @endphp
+                    <article class="item cart-item">
+                        <div class="thumb">
+                            @if($produk?->image)
+                                <img src="{{ $produk->image_url }}" alt="{{ $produk->name }}" loading="lazy">
+                            @else
+                                {{ $emoji }}
+                            @endif
                         </div>
-                        <div class="sub">Rp {{ number_format($produk?->price ?? 0, 0, ',', '.') }} / pcs · Stok {{ $produk?->stock ?? 0 }}</div>
-                        <div class="controls">
-                            <form action="{{ route('toko.cart.update', $item) }}" method="POST">
-                                @csrf
-                                <label class="sub" for="qty-{{ $item->id }}">Jumlah</label>
-                                <input id="qty-{{ $item->id }}" class="cart-qty" type="number" name="quantity" value="{{ $item->quantity }}" min="1" max="{{ $produk?->stock ?? 1 }}">
-                                <button class="btn" type="submit">Perbarui</button>
-                            </form>
-                            <form action="{{ route('toko.cart.remove', $item) }}" method="POST">
-                                @csrf
-                                <button class="btn danger" type="submit">Hapus</button>
-                            </form>
+                        <div>
+                            <h3>{{ $produk?->name ?? 'Produk tidak tersedia' }}</h3>
+                            <div class="sub">{{ $produk?->category?->name ?? '-' }} · {{ $produk?->color ?? '-' }} · {{ $produk?->size ?? '-' }}</div>
+                            <div class="sub">Rp {{ number_format($produk?->price ?? 0, 0, ',', '.') }} / pcs · Stok {{ $produk?->stock ?? 0 }}</div>
+                            <div class="controls">
+                                <form action="{{ route('toko.cart.update', $item) }}" method="POST">
+                                    @csrf
+                                    <label class="sub" for="qty-{{ $item->id }}">Jumlah</label>
+                                    <input id="qty-{{ $item->id }}" class="cart-qty" type="number" name="quantity" value="{{ $item->quantity }}" min="1" max="{{ $produk?->stock ?? 1 }}">
+                                    <button class="btn ghost" type="submit">Perbarui</button>
+                                </form>
+                                <form action="{{ route('toko.cart.remove', $item) }}" method="POST">
+                                    @csrf
+                                    <button class="btn danger" type="submit">Hapus</button>
+                                </form>
+                            </div>
                         </div>
-                    </div>
-                    <div class="subtotal">
-                        <small>Subtotal</small>
-                        <b>Rp {{ number_format(($produk?->price ?? 0) * $item->quantity, 0, ',', '.') }}</b>
-                    </div>
-                </article>
-            @endforeach
-        </div>
-
-        <div class="panel">
-            <div class="panel-head">
-                <h2>Ringkasan Pembelian</h2>
-                <span class="count">{{ $items->sum('quantity') }} item</span>
+                        <div class="subtotal">
+                            <small>Subtotal</small>
+                            <b>Rp {{ number_format(($produk?->price ?? 0) * $item->quantity, 0, ',', '.') }}</b>
+                        </div>
+                    </article>
+                @endforeach
             </div>
-            <div class="item-body">
-                <form action="{{ route('toko.cart.checkout') }}" method="POST" class="actions" id="checkoutForm">
+
+            <aside class="panel cart-summary">
+                <div class="panel-head">
+                    <h2>Ringkasan Pesanan</h2>
+                    <span class="count">{{ $items->sum('quantity') }} item</span>
+                </div>
+                <div class="summary-lines">
+                    <div><span>Subtotal ({{ $items->sum('quantity') }} item)</span><b>Rp {{ number_format($total, 0, ',', '.') }}</b></div>
+                    <div><span>Pengiriman</span><b>Dihitung saat checkout</b></div>
+                    <div class="total-line"><span>Total</span><b>Rp {{ number_format($total, 0, ',', '.') }}</b></div>
+                </div>
+                <form action="{{ route('toko.cart.checkout') }}" method="POST" id="checkoutForm">
                     @csrf
                     <label class="pay-label">Metode Pembayaran</label>
                     @include('toko._payment-accordion', ['paymentGroups' => $paymentGroups, 'prefix' => 'cart-'])
                     <input type="hidden" name="payment_method" id="cartPayHidden" value="">
                     <input type="hidden" name="phone" id="cartPhoneHidden" value="">
-                    @error('payment_method')<div class="flash err"><span>{{ $message }}</span></div>@enderror
-                    @error('phone')<div class="flash err"><span>{{ $message }}</span></div>@enderror
-                    <button class="btn orange" type="submit" id="checkoutBtn">Checkout Sekarang</button>
+                    @error('payment_method')<div class="flash err" style="margin:10px 0 0"><span>{{ $message }}</span></div>@enderror
+                    @error('phone')<div class="flash err" style="margin:10px 0 0"><span>{{ $message }}</span></div>@enderror
+                    <button class="btn block" type="submit" id="checkoutBtn" style="margin-top:16px">Checkout Sekarang</button>
                 </form>
-                <form action="{{ route('toko.cart.clear') }}" method="POST">
+                <form action="{{ route('toko.cart.clear') }}" method="POST" style="margin-top:10px">
                     @csrf
-                    <button class="btn ghost" type="submit">Kosongkan Keranjang</button>
+                    <button class="btn ghost block" type="submit">Kosongkan Keranjang</button>
                 </form>
-            </div>
+            </aside>
         </div>
     @endif
 @endsection
