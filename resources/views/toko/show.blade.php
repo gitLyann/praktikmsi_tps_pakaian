@@ -150,26 +150,22 @@
             let unit = Number(detailBuy.dataset.price) || 0;
             let stock = Number(detailBuy.dataset.stock) || 0;
 
-            // Akordeon: satu kategori terbuka setiap saat.
+            // Akordeon: satu kategori terbuka setiap saat, transisi halus.
             const acc = buyModal.querySelector('[data-pay-acc]');
             const groups = Array.from(acc.querySelectorAll('[data-pay-group]'));
             groups.forEach((group) => {
                 const toggle = group.querySelector('[data-pay-toggle]');
-                const body = document.getElementById(toggle.dataset.payToggle);
                 toggle.addEventListener('click', () => {
-                    const willOpen = body.hasAttribute('hidden');
+                    const willOpen = !group.classList.contains('open');
                     groups.forEach((other) => {
-                        const otherToggle = other.querySelector('[data-pay-toggle]');
-                        const otherBody = document.getElementById(otherToggle.dataset.payToggle);
                         other.classList.remove('open');
-                        otherBody.setAttribute('hidden', '');
-                        otherToggle.setAttribute('aria-expanded', 'false');
+                        const otherToggle = other.querySelector('[data-pay-toggle]');
+                        if (otherToggle) otherToggle.setAttribute('aria-expanded', 'false');
                     });
                     if (willOpen) {
                         group.classList.add('open');
-                        body.removeAttribute('hidden');
                         toggle.setAttribute('aria-expanded', 'true');
-                        const firstRadio = body.querySelector('input[type="radio"]');
+                        const firstRadio = group.querySelector('input[type="radio"]');
                         if (firstRadio && !group.querySelector('input[type="radio"]:checked')) firstRadio.checked = true;
                     }
                 });

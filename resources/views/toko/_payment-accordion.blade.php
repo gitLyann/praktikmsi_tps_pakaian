@@ -23,47 +23,49 @@
                 <span class="pay-caret" aria-hidden="true">⌄</span>
             </button>
 
-            <div class="pay-body" id="{{ $gid }}" @if(! $firstGroup) hidden @endif>
-                <p class="pay-desc">{{ $group['desc'] }}</p>
+            <div class="pay-body" id="{{ $gid }}">
+                <div class="pay-body-inner">
+                    <p class="pay-desc">{{ $group['desc'] }}</p>
 
-                @if(! empty($group['brands']))
-                    <div class="pay-brands">
-                        @foreach($group['brands'] as $brand)
-                            <span class="pay-brand">{{ $brand }}</span>
+                    @if(! empty($group['brands']))
+                        <div class="pay-brands">
+                            @foreach($group['brands'] as $brand)
+                                <span class="pay-brand">{{ $brand }}</span>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <div class="pay-options">
+                        @foreach($group['items'] as $item)
+                            <label class="pay-option">
+                                <input type="radio" name="{{ $prefix }}payment_method" value="{{ $item['code'] }}"
+                                       data-pay-option data-group="{{ $group['group_code'] }}"
+                                       @if($group['form'] === 'phone') data-needs-phone="1" @endif
+                                       @if($loop->first && $firstGroup) checked @endif>
+                                <span>{{ $item['name'] }}</span>
+                            </label>
                         @endforeach
                     </div>
-                @endif
 
-                <div class="pay-options">
-                    @foreach($group['items'] as $item)
-                        <label class="pay-option">
-                            <input type="radio" name="{{ $prefix }}payment_method" value="{{ $item['code'] }}"
-                                   data-pay-option data-group="{{ $group['group_code'] }}"
-                                   @if($group['form'] === 'phone') data-needs-phone="1" @endif
-                                   @if($loop->first && $firstGroup) checked @endif>
-                            <span>{{ $item['name'] }}</span>
+                    @if($group['form'] === 'card')
+                        <div class="pay-note">
+                            Jenis kartu hanya untuk tampilan. Nomor kartu &amp; CVV tidak diketik dan tidak disimpan.
+                        </div>
+                    @elseif($group['form'] === 'rekening')
+                        <label class="pay-field" for="{{ $gid }}-rek">
+                            Nomor Rekening (hanya tampilan)
+                            <input type="text" id="{{ $gid }}-rek" inputmode="numeric" placeholder="1234567890" autocomplete="off">
                         </label>
-                    @endforeach
+                        <div class="pay-note">Nomor rekening tidak pernah dikirim atau disimpan.</div>
+                    @elseif($group['form'] === 'phone')
+                        <label class="pay-field" for="{{ $gid }}-phone">
+                            Nomor HP
+                            <input type="tel" id="{{ $gid }}-phone" name="{{ $prefix }}phone" inputmode="numeric"
+                                   placeholder="08xxxxxxxxxx" autocomplete="off" data-pay-phone>
+                        </label>
+                        <div class="pay-note">Hanya 4 digit terakhir yang disimpan untuk verifikasi.</div>
+                    @endif
                 </div>
-
-                @if($group['form'] === 'card')
-                    <div class="pay-note">
-                        Jenis kartu hanya untuk tampilan. Nomor kartu &amp; CVV tidak diketik dan tidak disimpan.
-                    </div>
-                @elseif($group['form'] === 'rekening')
-                    <label class="pay-field" for="{{ $gid }}-rek">
-                        Nomor Rekening (hanya tampilan)
-                        <input type="text" id="{{ $gid }}-rek" inputmode="numeric" placeholder="1234567890" autocomplete="off">
-                    </label>
-                    <div class="pay-note">Nomor rekening tidak pernah dikirim atau disimpan.</div>
-                @elseif($group['form'] === 'phone')
-                    <label class="pay-field" for="{{ $gid }}-phone">
-                        Nomor HP
-                        <input type="tel" id="{{ $gid }}-phone" name="{{ $prefix }}phone" inputmode="numeric"
-                               placeholder="08xxxxxxxxxx" autocomplete="off" data-pay-phone>
-                    </label>
-                    <div class="pay-note">Hanya 4 digit terakhir yang disimpan untuk verifikasi.</div>
-                @endif
             </div>
         </div>
         @php $firstGroup = false; @endphp

@@ -384,29 +384,24 @@
                 });
             });
 
-            /* Akordeon metode pembayaran: satu kategori terbuka setiap saat. */
+            /* Akordeon metode pembayaran: satu kategori terbuka, transisi halus. */
             function initAccordion(root) {
                 if (!root) return;
                 const groups = Array.from(root.querySelectorAll('[data-pay-group]'));
                 groups.forEach((group) => {
                     const toggle = group.querySelector('[data-pay-toggle]');
-                    const bodyId = toggle.dataset.payToggle;
-                    const body = document.getElementById(bodyId);
                     toggle.addEventListener('click', () => {
-                        const willOpen = body.hasAttribute('hidden');
+                        const willOpen = !group.classList.contains('open');
                         groups.forEach((other) => {
-                            const otherToggle = other.querySelector('[data-pay-toggle]');
-                            const otherBody = document.getElementById(otherToggle.dataset.payToggle);
                             other.classList.remove('open');
-                            otherBody.setAttribute('hidden', '');
-                            otherToggle.setAttribute('aria-expanded', 'false');
+                            const otherToggle = other.querySelector('[data-pay-toggle]');
+                            if (otherToggle) otherToggle.setAttribute('aria-expanded', 'false');
                         });
                         if (willOpen) {
                             group.classList.add('open');
-                            body.removeAttribute('hidden');
                             toggle.setAttribute('aria-expanded', 'true');
-                            const firstRadio = body.querySelector('input[type="radio"]');
-                            if (firstRadio && !body.querySelector('input[type="radio"]:checked')) {
+                            const firstRadio = group.querySelector('input[type="radio"]');
+                            if (firstRadio && !group.querySelector('input[type="radio"]:checked')) {
                                 firstRadio.checked = true;
                             }
                         }

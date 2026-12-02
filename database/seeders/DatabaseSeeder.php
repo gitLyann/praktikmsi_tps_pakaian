@@ -39,6 +39,9 @@ class DatabaseSeeder extends Seeder
         // Kategori dasar katalog (idempoten, tidak menghapus data lama).
         $this->call(CategorySeeder::class);
 
+        // Produk katalog lengkap + gambar + relasi pemasok + riwayat restock staff.
+        $this->call(CatalogProductSeeder::class);
+
         // KMS (chatbot + log percakapan demo, idempoten) dan demo ES/OAS.
         $this->call(ChatbotSeeder::class);
         $this->call(ChatbotLogSeeder::class);

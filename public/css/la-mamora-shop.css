@@ -1376,10 +1376,13 @@ body.sidebar-open .sidebar-overlay {
     inset: 0;
     background: var(--lm-overlay);
     display: none;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
     z-index: 1055;
-    padding: 16px;
+    padding: 24px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
 }
 
 .modal-b.show {
@@ -1394,6 +1397,10 @@ body.sidebar-open .sidebar-overlay {
     padding: 24px;
     color: var(--ink);
     box-shadow: var(--lm-shadow-lg);
+    margin: auto;
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .modal-box h2 {
@@ -2262,8 +2269,6 @@ body.filter-open {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-height: 46vh;
-    overflow-y: auto;
     padding-right: 2px;
 }
 
@@ -2289,13 +2294,35 @@ body.filter-open {
     font-weight: 600;
     font-size: 14px;
     text-align: left;
+    transition: background-color .2s ease, color .2s ease;
+}
+
+.pay-head:hover {
+    background: color-mix(in srgb, var(--field) 70%, var(--accent) 8%);
 }
 
 .pay-caret {
-    transition: transform .15s;
+    transition: transform .25s ease;
 }
 
 .pay-body {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows .28s ease, opacity .2s ease;
+    opacity: 0;
+}
+
+.pay-body-inner {
+    overflow: hidden;
+    padding: 0 14px;
+}
+
+.pay-group.open .pay-body {
+    grid-template-rows: 1fr;
+    opacity: 1;
+}
+
+.pay-group.open .pay-body-inner {
     padding: 12px 14px 14px;
 }
 
