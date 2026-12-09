@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" class="lm-dashboard-root">
 <head>
     <meta charset="UTF-8">
@@ -129,9 +129,26 @@
                 <div class="d-flex align-items-center gap-3 min-w-0">
                     <button type="button" class="lm-topbar-toggle" id="sidebarToggler" aria-label="Buka menu navigasi">
                         <i class="bi bi-list"></i>
-                    </button>
+                    </button>                    @php
+                        $routeName = $activeRoute ?? request()->route()?->getName() ?? '';
+                        $materiLabel = $topbarEyebrow ?? match (true) {
+                            $routeName === 'materi.peta' => 'Peta Materi Sistem',
+                            str_starts_with($routeName, 'staff.transaksi') => '1 Â· TPS â€” Pemrosesan Transaksi',
+                            str_starts_with($routeName, 'supplier.master') => '2 Â· OAS â€” Master Supplier',
+                            str_starts_with($routeName, 'staff.dss') || str_starts_with($routeName, 'dss.suppliers') => '4 Â· DSS â€” Penilaian Pemasok',
+                            str_starts_with($routeName, 'admin.dss') => '4 Â· DSS â€” Analisis DSS',
+                            str_starts_with($routeName, 'admin.es') => '5 Â· ES â€” Dukungan Eksekutif',
+                            str_starts_with($routeName, 'admin.eis') => '6 Â· EIS â€” Kinerja Staf',
+                            str_starts_with($routeName, 'staff.eis') => '6 Â· EIS â€” Kinerja Saya',
+                            str_starts_with($routeName, 'settings.') => 'Akun â€” Pengaturan',
+                            $routeName === 'staff.riwayat-stok' => '2 Â· OAS â€” Riwayat Stok',
+                            $routeName === 'staff.dashboard' => '2 Â· OAS â€” Operasional Staf',
+                            $routeName === 'admin.dashboard' => '2 Â· OAS / 3 Â· MIS',
+                            default => 'Sistem OAS & MIS',
+                        };
+                    @endphp
                     <div class="min-w-0">
-                        <div class="lm-topbar-eyebrow">{{ $topbarEyebrow ?? 'Sistem OAS & MIS' }}</div>
+                        <div class="lm-topbar-eyebrow">{{ $materiLabel }}</div>
                         <div class="lm-topbar-title" id="lmTopbarTitle">{{ $topbarTitle ?? ($title ?? 'Dashboard') }}</div>
                     </div>
                 </div>
@@ -219,3 +236,4 @@
     @stack('scripts')
 </body>
 </html>
+

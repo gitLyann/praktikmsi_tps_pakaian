@@ -22,14 +22,21 @@ class ThemeToggleRenderTest extends TestCase
 
     public function test_landing_dan_auth_memuat_tombol_dan_modul_tema(): void
     {
-        foreach ([route('landing'), route('login'), route('register')] as $url) {
+        foreach ([route('login'), route('register')] as $url) {
             $html = $this->get($url)->assertOk()->getContent();
 
             $this->assertStringContainsString('css/la-mamora.css', $html);
-            $this->assertStringContainsString('data-theme-toggle', $html);
-            $this->assertStringContainsString('lm-theme', $html);
             $this->assertStringContainsString('JetBrains+Mono', $html);
         }
+
+        // Landing memuat stylesheet design system (tanpa toggle tema di halaman publik).
+        $landing = $this->get(route('landing'))->assertOk()->getContent();
+        $this->assertStringContainsString('css/la-mamora.css', $landing);
+
+        // Toggle tema saat ini dirender pada layout dashboard (layouts.app).
+        $dashboard = $this->actingAs($this->pelanggan())->get(route('toko.index'))->assertOk()->getContent();
+        $this->assertStringContainsString('data-theme-toggle', $dashboard);
+        $this->assertStringContainsString('lm-theme', $dashboard);
     }
 
     public function test_logo_inline_svg_memakai_token_warna(): void
@@ -57,10 +64,10 @@ class ThemeToggleRenderTest extends TestCase
     {
         $css = file_get_contents(public_path('css/la-mamora.css'));
 
-        $this->assertStringContainsString('--lm-primary: #aff33e', $css);
-        $this->assertStringContainsString('--lm-accent-foreground: #166534', $css);
-        $this->assertStringContainsString('--lm-logo-ring: var(--lm-primary)', $css);
-        $this->assertStringContainsString('--lm-logo-letter: var(--lm-foreground)', $css);
+        $this->assertStringContainsString('--lm-primary: #24324a', $css);
+        $this->assertStringContainsString('--lm-accent-foreground: #7a6248', $css);
+        $this->assertStringContainsString('--lm-logo-ring: #24324A', $css);
+        $this->assertStringContainsString('--lm-logo-letter: #24324A', $css);
         $this->assertStringContainsString('--lm-logo-bg: transparent', $css);
         $this->assertStringContainsString('--lm-sidebar-primary', $css);
         $this->assertStringContainsString(':root.dark', $css);

@@ -21,7 +21,7 @@ class LandingRecommendationTest extends TestCase
         $response = $this->get(route('landing'));
 
         $response->assertOk();
-        $response->assertSee('Produk Terlaris');
+        $response->assertSee('Produk terlaris');
         $response->assertSee('Kemeja Flanel');
         $response->assertSee('pcs terjual');
         $response->assertDontSee('Rekomendasi untukmu');
@@ -51,7 +51,7 @@ class LandingRecommendationTest extends TestCase
         $response = $this->actingAs($pelanggan)->get(route('landing'));
 
         $response->assertOk();
-        $response->assertSee('Rekomendasi untukmu');
+        $response->assertSee('Rekomendasi pilihan');
         $response->assertSee('Rekomendasi personal');
         $response->assertSee('Jaket Kanvas');
     }
@@ -65,7 +65,7 @@ class LandingRecommendationTest extends TestCase
         $response = $this->actingAs($pelanggan)->get(route('landing'));
 
         $response->assertOk();
-        $response->assertSee('Produk Terlaris');
+        $response->assertSee('Produk terlaris');
         $response->assertSee('Kaos Oversize');
     }
 
@@ -74,11 +74,14 @@ class LandingRecommendationTest extends TestCase
         Product::factory()->create(['name' => 'Kaos Polos', 'stock' => 9]);
         $staff = User::factory()->create(['role' => 'staff']);
 
-        $this->actingAs($staff)->get(route('landing'))
-            ->assertOk()
-            ->assertSee('Produk Terlaris')
-            ->assertSee('Rekomendasi populer')
-            ->assertDontSee('Rekomendasi personal');
+        $response = $this->actingAs($staff)->get(route('landing'));
+
+        $response->assertOk();
+        $response->assertSee('Produk terlaris');
+        // Section personal dibungkus @if($isPelanggan) di welcome.blade.php,
+        // sehingga staff hanya melihat rekomendasi umum/terlaris, bukan personal.
+        $response->assertDontSee('Rekomendasi pilihan');
+        $response->assertDontSee('Rekomendasi personal');
     }
 
     /**

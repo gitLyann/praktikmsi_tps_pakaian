@@ -1,13 +1,22 @@
-@php
-    // Staff memakai navigasi section in-page di dashboard-nya, sedangkan
-    // halaman lain (DSS, Master Supplier) memakai URL penuh supaya menu
-    // sidebar tetap bisa diklik dari halaman mana pun.
+﻿@php
     $isStaff = Auth::user()->role === 'staff';
+    $isAdmin = Auth::user()->role === 'admin';
     $staffDashboardUrl = route('staff.dashboard');
+    $adminDashboardUrl = route('admin.dashboard');
+    $activeRouteName = $activeRoute ?? request()->route()?->getName();
+    $isPetaMateri = $activeRouteName === 'materi.peta';
+    $isTransaksi = str_starts_with((string) $activeRouteName, 'staff.transaksi');
+    $isSupplierMaster = str_starts_with((string) $activeRouteName, 'supplier.master');
+    $isStaffDss = str_starts_with((string) $activeRouteName, 'staff.dss') || str_starts_with((string) $activeRouteName, 'dss.suppliers');
+    $isAdminDss = str_starts_with((string) $activeRouteName, 'admin.dss');
+    $isAdminEs = str_starts_with((string) $activeRouteName, 'admin.es');
+    $isAdminEis = str_starts_with((string) $activeRouteName, 'admin.eis');
+    $isStaffEis = str_starts_with((string) $activeRouteName, 'staff.eis');
+    $isSettings = str_starts_with((string) $activeRouteName, 'settings.');
 @endphp
 
 <div class="sidebar-header">
-    <a href="{{ Auth::user()->role === 'admin' ? route('admin.dashboard') : route('staff.dashboard') }}" class="sidebar-brand d-flex align-items-center gap-2">
+    <a href="{{ $isAdmin ? route('admin.dashboard') : route('staff.dashboard') }}" class="sidebar-brand d-flex align-items-center gap-2">
         @include('layouts.lamamora-logo', ['height' => 34])
         <span>La Mamora.</span>
     </a>
@@ -17,115 +26,133 @@
     </div>
 </div>
 
-<nav class="sidebar-nav flex-grow: 1" aria-label="Main navigation">
+<nav class="sidebar-nav" aria-label="Main navigation">
     <div class="nav-section">
         <div class="nav-section-label">Utama</div>
         @if($isStaff)
-            {{-- Halaman dashboard staff memakai navigasi section in-page custom.
-                 URL tetap ditulis penuh supaya link tetap berfungsi saat halaman ini
-                 bukan dashboard (mis. halaman DSS). --}}
-            <a href="{{ $staffDashboardUrl }}#dashboard" data-tab="dashboard" class="nav-link {{ $activeRoute === 'dashboard' ? 'active' : '' }}">
-                <i class="bi bi-speedometer2"></i>
-                <span>Dashboard</span>
-            </a>
-            <a href="{{ route('staff.eis.index') }}" class="nav-link {{ request()->routeIs('staff.eis*') ? 'active' : '' }}">
-                <i class="bi bi-person-lines-fill"></i>
-                <span>Kinerja Saya</span>
+            <a href="{{ $staffDashboardUrl }}#dashboard" data-tab="dashboard" class="nav-link {{ ($activeRouteName === 'staff.dashboard' && !request()->routeIs('staff.riwayat-stok')) ? 'active' : '' }}" data-dashboard-link="true" data-section="dashboard">
+                <i class="bi bi-speedometer2"></i><span>Dashboard</span>
             </a>
         @else
-            <a href="{{ route($dashboardRoute) }}#dashboard" class="nav-link {{ $activeRoute === 'dashboard' ? 'active' : '' }}">
-                <i class="bi bi-speedometer2"></i>
-                <span>Dashboard</span>
+            <a href="{{ $adminDashboardUrl }}#dashboard" data-tab="dashboard" class="nav-link {{ $activeRouteName === 'admin.dashboard' ? 'active' : '' }}" data-dashboard-link="true" data-section="dashboard">
+                <i class="bi bi-speedometer2"></i><span>Dashboard</span>
             </a>
-            <a href="{{ route('admin.dashboard') }}#analisis-mis" class="nav-link {{ $activeRoute === 'analisis' ? 'active' : '' }}">
-                <i class="bi bi-graph-up-arrow"></i>
-                <span>Analisis Penjualan</span>
+        @endif
+        <a href="{{ route('materi.peta') }}" class="nav-link {{ $isPetaMateri ? 'active' : '' }}">
+            <i class="bi bi-diagram-3"></i> Peta Materi
+        </a>
+    </div>
+
+    <div class="nav-section">
+        <div class="nav-section-label">1 · TPS — Pemrosesan Transaksi</div>
+        <a href="{{ route('staff.transaksi') }}" class="nav-link {{ $isTransaksi ? 'active' : '' }}">
+            <i class="bi bi-receipt"></i> Transaksi Penjualan
+        </a>
+        <a href="{{ route('toko.index') }}" class="nav-link" target="_blank" rel="noopener">
+            <i class="bi bi-shop"></i> Katalog Toko
+        </a>
+    </div>
+
+    <div class="nav-section">
+        <div class="nav-section-label">2 · OAS — Otomasi Perkantoran</div>
+        @if($isStaff)
+            <a href="{{ $staffDashboardUrl }}#monitoring-stok" data-tab="monitoring-stok" class="nav-link" data-dashboard-link="true" data-section="monitoring-stok">
+                <i class="bi bi-box-seam"></i><span>Monitoring Stok</span>
+            </a>
+            <a href="{{ $staffDashboardUrl }}#pengajuan-restock" data-tab="pengajuan-restock" class="nav-link" data-dashboard-link="true" data-section="pengajuan-restock">
+                <i class="bi bi-plus-square"></i><span>Pengajuan Restock</span>
+            </a>
+            <a href="{{ route('staff.riwayat-stok') }}" class="nav-link {{ request()->routeIs('staff.riwayat-stok') ? 'active' : '' }}">
+                <i class="bi bi-clock-history"></i><span>Riwayat Stok</span>
+            </a>
+        @else
+            <a href="{{ $adminDashboardUrl }}#stok-realtime" class="nav-link" data-dashboard-link="true" data-section="stok-realtime">
+                <i class="bi bi-box-seam"></i><span>Monitoring Stok</span>
+            </a>
+            <a href="{{ $adminDashboardUrl }}#persetujuan-restock" class="nav-link" data-dashboard-link="true" data-section="persetujuan-restock">
+                <i class="bi bi-clipboard-check"></i> Persetujuan Restock
+            </a>
+            <a href="{{ $adminDashboardUrl }}#kelola-produk" class="nav-link" data-dashboard-link="true" data-section="kelola-produk">
+                <i class="bi bi-tags"></i> Kelola Produk
+            </a>
+            <a href="{{ $adminDashboardUrl }}#riwayat-stok" class="nav-link" data-dashboard-link="true" data-section="riwayat-stok">
+                <i class="bi bi-clock-history"></i><span>Riwayat Stok</span>
+            </a>
+        @endif
+        <a href="{{ route('supplier.master') }}" class="nav-link {{ $isSupplierMaster ? 'active' : '' }}">
+            <i class="bi bi-truck"></i> Master Supplier
+        </a>
+    </div>
+
+    <div class="nav-section">
+        <div class="nav-section-label">3 · MIS — Informasi Manajemen</div>
+        @if($isAdmin)
+            <a href="{{ $adminDashboardUrl }}#analisis-mis" class="nav-link" data-dashboard-link="true" data-section="analisis-mis">
+                <i class="bi bi-graph-up-arrow"></i> Analisis Penjualan
+            </a>
+            <a href="{{ $adminDashboardUrl }}#riwayat-stok" class="nav-link" data-dashboard-link="true" data-section="riwayat-stok">
+                <i class="bi bi-journal-text"></i> Audit Trail Restock
+            </a>
+        @else
+            <a href="{{ $staffDashboardUrl }}#dashboard" class="nav-link" data-dashboard-link="true" data-section="dashboard">
+                <i class="bi bi-graph-up-arrow"></i> Ringkasan Operasional
             </a>
         @endif
     </div>
 
-    @if($isStaff)
-        <div class="nav-section">
-            <div class="nav-section-label">OAS & Stok</div>
-            <a href="{{ $staffDashboardUrl }}#monitoring-stok" data-tab="monitoring-stok" class="nav-link {{ $activeRoute === 'monitoring' ? 'active' : '' }}">
-                <i class="bi bi-box-seam"></i>
-                <span>Monitoring Stok</span>
+    <div class="nav-section">
+        <div class="nav-section-label">4 · DSS — Pendukung Keputusan</div>
+        <a href="{{ route('staff.dss') }}" class="nav-link {{ $isStaffDss ? 'active' : '' }}">
+            <i class="bi bi-clipboard-data"></i> Penilaian Pemasok
+        </a>
+        @if($isAdmin)
+            <a href="{{ route('admin.dss') }}" class="nav-link {{ $isAdminDss ? 'active' : '' }}">
+                <i class="bi bi-calculator"></i> Analisis DSS
             </a>
-            <a href="{{ $staffDashboardUrl }}#pengajuan-restock" data-tab="pengajuan-restock" class="nav-link {{ $activeRoute === 'pengajuan' ? 'active' : '' }}">
-                <i class="bi bi-plus-square"></i>
-                <span>Pengajuan Restock</span>
-            </a>
-            <a href="{{ route('staff.riwayat-stok') }}" class="nav-link {{ $activeRoute === 'riwayat' ? 'active' : '' }}">
-                <i class="bi bi-clock-history"></i>
-                <span>Riwayat Stok</span>
-            </a>
-        </div>
-    @endif
+        @endif
+    </div>
 
-    @if(Auth::user()->role === 'admin')
-        <div class="nav-section">
-            <div class="nav-section-label">ES</div>
-            <a href="{{ route('admin.es') }}" class="nav-link {{ request()->routeIs('admin.es*') ? 'active' : '' }}">
-                <i class="bi bi-speedometer"></i>
-                <span>Dashboard Eksekutif</span>
+    <div class="nav-section">
+        <div class="nav-section-label">5 · ES — Dukungan Eksekutif</div>
+        @if($isAdmin)
+            <a href="{{ route('admin.es') }}" class="nav-link {{ $isAdminEs ? 'active' : '' }}">
+                <i class="bi bi-speedometer"></i> Dashboard Eksekutif
             </a>
-            <a href="{{ route('admin.eis') }}" class="nav-link {{ request()->routeIs('admin.eis*') ? 'active' : '' }}">
-                <i class="bi bi-person-badge"></i>
-                <span>EIS Kinerja Staf</span>
-            </a>
-        </div>
-        <div class="nav-section">
-            <div class="nav-section-label">OAS & Stok</div>
-            <a href="{{ route('admin.dashboard') }}#stok-realtime" class="nav-link {{ $activeRoute === 'stok' ? 'active' : '' }}">
-                <i class="bi bi-box-seam"></i>
-                <span>Monitoring Stok Realtime</span>
-            </a>
-            <a href="{{ route('admin.dashboard') }}#kelola-produk" class="nav-link {{ $activeRoute === 'produk' ? 'active' : '' }}">
-                <i class="bi bi-pencil-square"></i>
-                <span>Kelola Produk</span>
-            </a>
-            <a href="{{ route('admin.dashboard') }}#persetujuan-restock" class="nav-link {{ $activeRoute === 'persetujuan' ? 'active' : '' }}">
-                <i class="bi bi-check-circle"></i>
-                <span>Persetujuan Restock</span>
-            </a>
-            <a href="{{ route('admin.dashboard') }}#riwayat-stok" class="nav-link {{ $activeRoute === 'riwayat' ? 'active' : '' }}">
-                <i class="bi bi-clock-history"></i>
-                <span>Riwayat Stok</span>
-            </a>
-        </div>
-    @endif
+        @else
+            <span class="nav-link disabled text-muted" aria-disabled="true">
+                <i class="bi bi-speedometer"></i> Dashboard Eksekutif
+                <span class="badge bg-secondary ms-auto">Admin</span>
+            </span>
+        @endif
+    </div>
 
-    @if(Auth::user()->role === 'staff' || Auth::user()->role === 'admin')
-        <div class="nav-section">
-            <div class="nav-section-label">DSS</div>
-            @if(Auth::user()->role === 'admin')
-                <a href="{{ route('admin.dss') }}" class="nav-link {{ request()->routeIs('admin.dss*') ? 'active' : '' }}">
-                    <i class="bi bi-trophy"></i>
-                    <span>Analisis DSS</span>
-                </a>
-            @endif
-            <a href="{{ route('staff.dss') }}" class="nav-link {{ request()->routeIs('staff.dss*') ? 'active' : '' }}">
-                <i class="bi bi-clipboard-data"></i>
-                <span>Penilaian Pemasok</span>
+    <div class="nav-section">
+        <div class="nav-section-label">6 · EIS — Informasi Eksekutif</div>
+        @if($isAdmin)
+            <a href="{{ route('admin.eis') }}" class="nav-link {{ $isAdminEis ? 'active' : '' }}">
+                <i class="bi bi-people"></i> EIS Kinerja Staf
             </a>
-        </div>
-    @endif
+        @endif
+        @if($isStaff)
+            <a href="{{ route('staff.eis.index') }}" class="nav-link {{ $isStaffEis ? 'active' : '' }}">
+                <i class="bi bi-person-badge"></i> Kinerja Saya
+            </a>
+        @endif
+    </div>
 
-    @if($isStaff || Auth::user()->role === 'admin')
-        <div class="nav-section">
-            <div class="nav-section-label">Master Data</div>
-            <a href="{{ route('supplier.master') }}" class="nav-link {{ $activeRoute === 'supplier' ? 'active' : '' }}">
-                <i class="bi bi-buildings"></i>
-                <span>Master Supplier</span>
-            </a>
-        </div>
-    @endif
+    <div class="nav-section">
+        <div class="nav-section-label">7 · KMS — Manajemen Pengetahuan</div>
+        <span class="nav-link disabled text-muted" aria-disabled="true" title="Akan tersedia pada Tahap 6">
+            <i class="bi bi-journal-bookmark"></i> Pusat Pengetahuan
+            <span class="badge bg-secondary ms-auto">Segera</span>
+        </span>
+    </div>
 
     <div class="nav-section">
         <div class="nav-section-label">Akun</div>
-        <a href="{{ route('settings.index') }}" class="nav-link {{ request()->routeIs('settings.index') ? 'active' : '' }}">
-            <i class="bi bi-gear"></i>
-            <span>Pengaturan</span>
+        <a href="{{ route('settings.index') }}" class="nav-link {{ $isSettings ? 'active' : '' }}">
+            <i class="bi bi-gear"></i> Pengaturan
         </a>
     </div>
 </nav>
+

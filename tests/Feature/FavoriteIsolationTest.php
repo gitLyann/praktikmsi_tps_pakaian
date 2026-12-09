@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
-use App\Models\Favorite;
 use App\Models\Product;
 use App\Models\Transaction;
 use App\Models\User;
@@ -107,8 +106,9 @@ class FavoriteIsolationTest extends TestCase
 
         $html = $this->actingAs($pelangganA)->get(route('toko.pesanan'))->assertOk()->getContent();
 
-        $this->assertStringContainsString((string) str_pad($transaksiA->id, 5, '0', STR_PAD_LEFT), $html);
-        $this->assertStringNotContainsString((string) str_pad($transaksiB->id, 5, '0', STR_PAD_LEFT), $html);
+        // UI menampilkan ID pesanan sebagai #ORD-001 (3 digit), bukan padding 5 digit mentah.
+        $this->assertStringContainsString('#ORD-'.str_pad((string) $transaksiA->id, 3, '0', STR_PAD_LEFT), $html);
+        $this->assertStringNotContainsString('#ORD-'.str_pad((string) $transaksiB->id, 3, '0', STR_PAD_LEFT), $html);
         $this->assertStringContainsString('Rp 150.000', $html);
         $this->assertStringNotContainsString('Rp 90.000', $html);
     }

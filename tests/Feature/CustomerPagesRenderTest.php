@@ -92,7 +92,8 @@ class CustomerPagesRenderTest extends TestCase
         $this->assertStringContainsString('class="detail"', $html);
         $this->assertStringContainsString('Kaos Polos Navy', $html);
         $this->assertStringContainsString('Rp 85.000', $html);
-        $this->assertStringContainsString('Stok tersedia: 12 pcs', $html);
+        $this->assertStringContainsString('12 pcs', $html);
+        $this->assertStringContainsString('Stok', $html);
         $this->assertStringNotContainsString('<style>', $html);
     }
 

@@ -81,7 +81,7 @@ class DssSidebarNavigationTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $staff = User::factory()->create(['role' => 'staff']);
 
-        foreach (['admin.dashboard', 'staff.dashboard', 'admin.dss', 'staff.dss'] as $routeName) {
+        foreach (['admin.dashboard', 'admin.dss'] as $routeName) {
             $html = $this->actingAs($admin)->get(route($routeName))->assertOk()->getContent();
 
             $this->assertStringContainsString('scrollRestoration', $html);
@@ -89,9 +89,13 @@ class DssSidebarNavigationTest extends TestCase
             $this->assertStringContainsString('class="lm-dashboard-root"', $html);
         }
 
-        // Halaman staff DSS memakai layout yang sama.
-        $html = $this->actingAs($staff)->get(route('staff.dss'))->assertOk()->getContent();
-        $this->assertStringContainsString('scrollRestoration', $html);
+        foreach (['staff.dashboard', 'staff.dss'] as $routeName) {
+            $html = $this->actingAs($staff)->get(route($routeName))->assertOk()->getContent();
+
+            $this->assertStringContainsString('scrollRestoration', $html);
+            $this->assertStringContainsString('scrollTo(0, 0)', $html);
+            $this->assertStringContainsString('class="lm-dashboard-root"', $html);
+        }
     }
 
     public function test_pengaturan_memakai_link_halaman_di_dashboard_staff(): void

@@ -10,11 +10,13 @@ use App\Http\Controllers\DssScoreController;
 use App\Http\Controllers\DssSupplierController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\ManagerController;
+use App\Http\Controllers\MateriController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\Staff\EisController as StaffEisController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\SupplierMasterController;
 use App\Http\Controllers\TokoController;
+use App\Http\Controllers\TransaksiController;
 use Illuminate\Support\Facades\Route;
 
 // Halaman Utama / Landing Page
@@ -33,6 +35,13 @@ Route::post('/toko/keranjang/niat/{product}', [CartController::class, 'intent'])
 
 // Halaman Berdasarkan Role (Hanya bisa dibuka jika sudah login)
 Route::middleware(['auth'])->group(function () {
+    // Peta materi & TPS (read-only) - staff dan admin
+    Route::middleware('role:staff,admin')->group(function () {
+        Route::get('/peta-materi', [MateriController::class, 'index'])->name('materi.peta');
+        Route::get('/staff/transaksi', [TransaksiController::class, 'index'])->name('staff.transaksi');
+        Route::get('/staff/transaksi/{transaction}', [TransaksiController::class, 'show'])->name('staff.transaksi.show');
+    });
+
     // Keranjang pelanggan
     Route::middleware(['role:pelanggan'])->group(function () {
         Route::get('/toko/keranjang', [CartController::class, 'index'])->name('toko.cart');
