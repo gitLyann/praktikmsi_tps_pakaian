@@ -20,7 +20,20 @@ class DssPageRenderTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.dss'))
             ->assertOk()
-            ->assertSee('Analisis DSS');
+            ->assertSee('Analisis DSS')
+            ->assertSee('4 · DSS');
+    }
+
+    public function test_staff_dss_page_renders_with_dss_eyebrow(): void
+    {
+        $staff = User::factory()->create(['role' => 'staff']);
+        $this->seedDssMinimalData();
+
+        $this->actingAs($staff)
+            ->get(route('staff.dss'))
+            ->assertOk()
+            ->assertSee('4 · DSS')
+            ->assertDontSee('SISTEM OAS &amp; MIS');
     }
 
     public function test_admin_dss_page_forbidden_for_staff(): void

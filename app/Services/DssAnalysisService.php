@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\DssCriterion;
-use App\Models\DssCriterionComparison;
 use App\Models\DssRestockRecommendation;
 use App\Models\DssRun;
 use App\Models\DssSupplierScore;
@@ -13,19 +12,18 @@ use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
- * Orkestrasi analisis DSS: AHP -> VIKOR -> Rekomendasi Restock.
+ * Orkestrasi analisis DSS: SAW -> Rekomendasi Restock.
  *
- * Service ini merangkai ketiga service perhitungan yang sudah ada menjadi satu
- * alur yang bisa dipakai controller admin (menjalankan & membaca analisis) dan
- * controller staff (menyimpan skor penilaian pemasok).
+ * Bobot kriteria diambil langsung dari kolom `dss_criteria.weight` (total 100%).
+ * Jika bobot kosong, dipakai bobot rata. Perhitungan SAW murni ada di SawService.
  */
 class DssAnalysisService
 {
     public function __construct(
-        private readonly AhpService $ahpService,
-        private readonly VikorService $vikorService,
+        private readonly SawService $sawService,
         private readonly RestockRecommendationService $restockService
     ) {}
 
@@ -40,15 +38,14 @@ class DssAnalysisService
     }
 
     /**
-     * Menjalankan seluruh analisis DSS.
+     * Menjalankan seluruh analisis DSS (SAW).
      *
-     * @return array{ahp: array, vikor: array, restock: array}
+     * @return array{saw: array, restock: array}
      */
     public function analyze(?int $runId = null): array
     {
         $criteria = $this->criteria();
-        $ahp = $this->ahpService->analyze($criteria);
-        $weights = $ahp['criteria_weights'];
+        $weights = $this->resolveWeights($criteria);
 
         $runId ??= $this->activeScoringRun()?->id;
 
@@ -60,17 +57,16 @@ class DssAnalysisService
             ->whereIn('dss_criterion_id', $criteria->pluck('id'))
             ->get();
 
-        $vikor = $this->vikorService->analyze($suppliers, $criteria, $weights, $scores);
+        $saw = $this->buildSawResult($suppliers, $criteria, $weights, $scores);
 
         $restock = $this->restockService->analyze(
             null,
             RestockRecommendationService::ANALYSIS_DAYS,
-            $this->supplierRanking($vikor)
+            $this->supplierRanking($saw)
         );
 
         return [
-            'ahp' => $this->formatAhp($ahp, $criteria),
-            'vikor' => $this->formatVikor($vikor, $suppliers),
+            'saw' => $this->formatSaw($saw, $suppliers, $criteria, $weights),
             'restock' => $this->formatRestock($restock),
         ];
     }
@@ -78,32 +74,23 @@ class DssAnalysisService
     /**
      * Menyimpan hasil analisis sebagai riwayat run.
      *
-     * Rekomendasi restock ikut disimpan (tabel `dss_restock_recommendations`)
-     * supaya pengajuan restock yang dibuat dari halaman DSS bisa ditautkan ke
-     * run analisis dan ke pemasok terpilih.
-     *
-     * @param  array{ahp: array, vikor: array, restock: array}  $analysis
+     * @param  array{saw: array, restock: array}  $analysis
      */
     public function storeRun(User $user, array $analysis): DssRun
     {
-        $ahp = $analysis['ahp'];
+        $saw = $analysis['saw'];
 
-        $run = DB::transaction(function () use ($user, $ahp, $analysis) {
+        $run = DB::transaction(function () use ($user, $saw, $analysis) {
             $run = DssRun::create([
-                'name' => 'Analisis DSS - '.now()->format('d/m/Y H:i'),
-                'type' => 'vikor',
+                'name' => 'Analisis SAW - '.now()->format('d/m/Y H:i'),
+                'type' => 'saw',
                 'status' => 'completed',
                 'created_by' => $user->id,
-                'criteria_count' => $ahp['criteria_count'],
-                'lambda_max' => $ahp['lambda_max'],
-                'ci' => $ahp['ci'],
-                'cr' => $ahp['cr'],
-                'ri' => $ahp['ri'],
-                'is_consistent' => $ahp['is_consistent'],
+                'criteria_count' => count($saw['weights']),
                 'payload' => $analysis,
             ]);
 
-            $this->restockService->persist($run, $this->restockAnalysis($analysis['vikor']));
+            $this->restockService->persist($run, $this->restockAnalysis($analysis['saw']));
 
             return $run;
         });
@@ -112,27 +99,28 @@ class DssAnalysisService
     }
 
     /**
-     * Analisis rekomendasi restock (mentah) untuk sebuah hasil VIKOR.
+     * Analisis rekomendasi restock (mentah) untuk sebuah hasil SAW.
      *
-     * @param  array<string, mixed>  $vikor
+     * @param  array<string, mixed>  $saw
      * @return array{items: Collection<int, array<string, mixed>>, summary: array<string, mixed>, days: int}
      */
-    public function restockAnalysis(array $vikor): array
+    public function restockAnalysis(array $saw): array
     {
         return $this->restockService->analyze(
             null,
             RestockRecommendationService::ANALYSIS_DAYS,
-            $this->supplierRanking($vikor)
+            $this->supplierRanking($saw)
         );
     }
 
     /**
-     * Run analisis terakhir yang sudah selesai (status `completed`).
+     * Run analisis terakhir yang sudah selesai.
      */
     public function latestCompletedRun(): ?DssRun
     {
         return DssRun::query()
-            ->where('type', 'vikor')
+            // Kompatibilitas riwayat lama: run DSS sebelum Tahap 2 tersimpan sebagai 'vikor'.
+            ->whereIn('type', ['saw', 'vikor'])
             ->where('status', 'completed')
             ->latest()
             ->first();
@@ -147,117 +135,102 @@ class DssAnalysisService
     }
 
     /**
-     * Matriks perbandingan kriteria untuk form admin.
+     * Data bobot kriteria untuk form SAW.
      *
-     * Yang dikembalikan hanya segitiga atas (kriteria lebih penting ditulis
-     * di atas diagonal) karena sisi bawahnya adalah resiprok.
-     *
-     * @return array{criteria: array<int, array<string, mixed>>, values: array<string, float>, cells: array<int, array<int, array{key: string, value: float|null}>>}
+     * @return array{criteria: array<int, array<string, mixed>>, total_percent: float}
      */
-    public function comparisonMatrix(): array
+    public function weightForm(): array
     {
-        $criteria = $this->criteria()->sortBy('sort_order')->values();
-
-        $stored = [];
-        foreach (DssCriterionComparison::query()->get() as $comparison) {
-            $stored[$comparison->criterion_a_id][$comparison->criterion_b_id] = (float) $comparison->value;
-        }
+        $criteria = $this->criteria();
+        $weights = $this->resolveWeights($criteria);
 
         $list = [];
+        $totalPercent = 0.0;
+
         foreach ($criteria as $criterion) {
+            $percent = round(((float) ($weights[$criterion->id] ?? 0.0)) * 100, 2);
+            $totalPercent += $percent;
             $list[] = [
                 'id' => $criterion->id,
                 'code' => $criterion->code,
                 'name' => $criterion->name,
                 'type' => $criterion->type,
+                'weight' => (float) ($weights[$criterion->id] ?? 0.0),
+                'weight_percent' => $percent,
             ];
         }
 
-        $values = [];
-        for ($i = 0; $i < $criteria->count(); $i++) {
-            for ($j = $i + 1; $j < $criteria->count(); $j++) {
-                $a = $criteria[$i]->id;
-                $b = $criteria[$j]->id;
-
-                $values[$a.'-'.$b] = $stored[$a][$b] ?? 1.0;
-            }
-        }
-
-        $cells = [];
-        foreach ($list as $rowIndex => $row) {
-            foreach ($list as $columnIndex => $column) {
-                $key = $row['id'].'-'.$column['id'];
-
-                $cells[$rowIndex][$columnIndex] = [
-                    'key' => $key,
-                    'value' => $values[$key] ?? null,
-                ];
-            }
-        }
-
-        return ['criteria' => $list, 'values' => $values, 'cells' => $cells];
+        return ['criteria' => $list, 'total_percent' => round($totalPercent, 2)];
     }
 
     /**
-     * Menyimpan matriks perbandingan kriteria (AHP) dari form admin.
+     * Menyimpan bobot kriteria SAW dari form admin.
      *
-     * Form hanya mengirim segitiga atas dengan skala Saaty 1-9. Sisi pasangannya
-     * dihitung server sebagai resiprok (1/x) supaya matriks tetap konsisten
-     * secara matematis.
+     * Input: persen per kriteria dan tipe (benefit/cost). Total wajib 100%.
      *
-     * @param  array<int, array{criterion_a_id: int, criterion_b_id: int, value: float}>  $comparisons
-     * @return array<string, mixed> Hasil AHP terbaru beserta jumlah perbandingan tersimpan.
+     * @param  array<int, array{criterion_id: int, weight_percent: float, type?: string}>  $rows
+     * @return array{saved: int, weights: array<int, array<string, mixed>>, total_percent: float}
      */
-    public function saveComparisons(array $comparisons): array
+    public function saveWeights(array $rows): array
     {
         $criteria = $this->criteria();
         $ids = $criteria->pluck('id')->all();
 
-        $saved = DB::transaction(function () use ($comparisons, $ids) {
-            $saved = 0;
-
-            foreach ($comparisons as $comparison) {
-                $a = (int) $comparison['criterion_a_id'];
-                $b = (int) $comparison['criterion_b_id'];
-                $value = (float) $comparison['value'];
-
-                if ($a === $b || ! in_array($a, $ids, true) || ! in_array($b, $ids, true)) {
-                    continue;
-                }
-
-                if ($value <= 0) {
-                    continue;
-                }
-
-                [$first, $second] = $a < $b ? [$a, $b] : [$b, $a];
-                $storedValue = $a < $b ? $value : 1 / $value;
-
-                DssCriterionComparison::updateOrCreate(
-                    ['criterion_a_id' => $first, 'criterion_b_id' => $second],
-                    ['value' => round($storedValue, 4)]
-                );
-
-                DssCriterionComparison::updateOrCreate(
-                    ['criterion_a_id' => $second, 'criterion_b_id' => $first],
-                    ['value' => round(1 / $storedValue, 4)]
-                );
-
-                $saved++;
+        $byId = [];
+        foreach ($rows as $row) {
+            $id = (int) ($row['criterion_id'] ?? 0);
+            if (in_array($id, $ids, true)) {
+                $byId[$id] = $row;
             }
+        }
 
-            return $saved;
+        $total = 0.0;
+        foreach ($criteria as $criterion) {
+            $total += (float) ($byId[$criterion->id]['weight_percent'] ?? 0.0);
+        }
+
+        if (abs($total - 100.0) > 0.01) {
+            throw ValidationException::withMessages([
+                'weights' => 'Total bobot harus 100%. Saat ini '.$this->formatPercent($total).'%.',
+            ]);
+        }
+
+        DB::transaction(function () use ($criteria, $byId): void {
+            foreach ($criteria as $criterion) {
+                $row = $byId[$criterion->id] ?? [];
+                $percent = (float) ($row['weight_percent'] ?? 0.0);
+                $type = ($row['type'] ?? $criterion->type) === 'cost' ? 'cost' : 'benefit';
+
+                $criterion->update([
+                    'weight' => round($percent / 100, 6),
+                    'type' => $type,
+                ]);
+            }
         });
 
-        $ahp = $this->ahpService->analyze($criteria);
+        $fresh = $this->criteria();
+        $weights = $this->resolveWeights($fresh);
+        $result = [];
 
-        return array_merge($ahp, ['saved' => $saved]);
+        foreach ($fresh as $criterion) {
+            $result[] = [
+                'criterion_id' => $criterion->id,
+                'code' => $criterion->code,
+                'name' => $criterion->name,
+                'type' => $criterion->type,
+                'weight' => round((float) ($weights[$criterion->id] ?? 0.0), 6),
+            ];
+        }
+
+        return [
+            'saved' => $fresh->count(),
+            'weights' => $result,
+            'total_percent' => round($total, 2),
+        ];
     }
 
     /**
      * Membuat pengajuan restock dari rekomendasi DSS untuk satu produk.
-     *
-     * Rekomendasi restock disimpan lebih dulu (tertaut run analisis terbaru)
-     * supaya pengajuan punya relasi ke run DSS dan ke pemasok terpilih.
      *
      * @param  int  $quantity  Jumlah restock; null memakai saran dari DSS.
      */
@@ -274,7 +247,7 @@ class DssAnalysisService
         return DB::transaction(function () use ($actor, $analysis, $productId, $item, $quantity) {
             $run = $this->latestCompletedRun() ?? $this->storeRun($actor, $analysis);
 
-            $this->restockService->persist($run, $this->restockAnalysis($analysis['vikor']));
+            $this->restockService->persist($run, $this->restockAnalysis($analysis['saw']));
 
             $recommendation = DssRestockRecommendation::query()
                 ->where('dss_run_id', $run->id)
@@ -342,16 +315,13 @@ class DssAnalysisService
     /**
      * Menyimpan skor penilaian pemasok pada run penilaian aktif.
      *
-     * Run penilaian dibuat otomatis bila belum ada, sehingga staff bisa langsung
-     * menginput skor tanpa perlu menyiapkan run lebih dulu.
-     *
      * @param  array<int, array{supplier_id: int, criterion_id: int, score: float}>  $scores
      * @return array{run: DssRun, saved: int}
      */
     public function saveScores(array $scores, User $user): array
     {
         $criteria = $this->criteria();
-        $weights = $this->ahpService->analyze($criteria)['criteria_weights'];
+        $weights = $this->resolveWeights($criteria);
 
         return DB::transaction(function () use ($user, $criteria, $scores, $weights) {
             $run = $this->activeScoringRun();
@@ -359,7 +329,7 @@ class DssAnalysisService
             if ($run === null) {
                 $run = DssRun::create([
                     'name' => 'Penilaian Pemasok',
-                    'type' => 'vikor',
+                    'type' => 'saw',
                     'status' => 'draft',
                     'created_by' => $user->id,
                     'criteria_count' => $criteria->count(),
@@ -389,24 +359,26 @@ class DssAnalysisService
     }
 
     /**
-     * Kriteria penilaian beserta bobot AHP-nya.
+     * Kriteria penilaian beserta bobot SAW-nya.
      *
      * @return array<int, array<string, mixed>>
      */
     public function criteriaWithWeights(): array
     {
         $criteria = $this->criteria();
-        $weights = $this->ahpService->analyze($criteria)['criteria_weights'];
+        $weights = $this->resolveWeights($criteria);
 
         $result = [];
 
         foreach ($criteria as $criterion) {
+            $weight = (float) ($weights[$criterion->id] ?? 0.0);
             $result[] = [
                 'criterion_id' => $criterion->id,
                 'code' => $criterion->code,
                 'name' => $criterion->name,
                 'type' => $criterion->type,
-                'weight' => round((float) ($weights[$criterion->id] ?? 0.0), 6),
+                'weight' => round($weight, 6),
+                'weight_percent' => round($weight * 100, 2),
             ];
         }
 
@@ -419,7 +391,8 @@ class DssAnalysisService
     public function activeScoringRun(): ?DssRun
     {
         return DssRun::query()
-            ->where('type', 'vikor')
+            // Kompatibilitas riwayat lama: run draft lama bisa bertipe 'vikor'.
+            ->whereIn('type', ['saw', 'vikor'])
             ->where('status', 'draft')
             ->orderByDesc('id')
             ->first();
@@ -477,91 +450,156 @@ class DssAnalysisService
     }
 
     /**
-     * Memetakan id pemasok ke peringkat VIKOR (1 = terbaik).
+     * Memetakan id pemasok ke peringkat (1 = terbaik).
      *
-     * @param  array{ranking: array<int, int>}  $vikor
+     * @param  array{ranking: array<int, int|string>}  $saw
      * @return array<int, int>
      */
-    private function supplierRanking(array $vikor): array
+    private function supplierRanking(array $saw): array
     {
         $ranking = [];
 
-        foreach ($vikor['ranking'] as $index => $supplierId) {
-            $ranking[$supplierId] = $index + 1;
+        foreach ($saw['ranking'] as $index => $supplierId) {
+            $ranking[(int) $supplierId] = $index + 1;
         }
 
         return $ranking;
     }
 
     /**
-     * Menyusun ringkasan AHP beserta bobot tiap kriteria.
-     *
-     * @param  array{criteria_count: int, lambda_max: float, ci: float, ri: float, cr: float, is_consistent: bool, criteria_weights: array<int, float>}  $ahp
      * @param  Collection<int, DssCriterion>  $criteria
-     * @return array<string, mixed>
+     * @return array<int, float>
      */
-    private function formatAhp(array $ahp, Collection $criteria): array
+    private function resolveWeights(Collection $criteria): array
     {
         $weights = [];
-
         foreach ($criteria as $criterion) {
-            $weights[] = [
+            $weights[$criterion->id] = $criterion->weight !== null ? (float) $criterion->weight : 0.0;
+        }
+
+        $total = array_sum($weights);
+        if ($total <= 0.0) {
+            $count = max($criteria->count(), 1);
+            foreach ($criteria as $criterion) {
+                $weights[$criterion->id] = 1.0 / $count;
+            }
+
+            return $weights;
+        }
+
+        foreach ($weights as $id => $weight) {
+            $weights[$id] = $weight / $total;
+        }
+
+        return $weights;
+    }
+
+    /**
+     * @param  Collection<int, Supplier>  $suppliers
+     * @param  Collection<int, DssCriterion>  $criteria
+     * @param  array<int, float>  $weights
+     * @param  Collection<int, DssSupplierScore>  $scores
+     * @return array<string, mixed>
+     */
+    private function buildSawResult(Collection $suppliers, Collection $criteria, array $weights, Collection $scores): array
+    {
+        $types = [];
+        foreach ($criteria as $criterion) {
+            $types[$criterion->id] = $criterion->type;
+        }
+
+        $lookup = [];
+        foreach ($scores as $score) {
+            $lookup[$score->supplier_id][$score->dss_criterion_id] = (float) $score->score;
+        }
+
+        $matrix = [];
+        foreach ($suppliers as $supplier) {
+            foreach ($criteria as $criterion) {
+                $matrix[$supplier->id][$criterion->id] = (float) ($lookup[$supplier->id][$criterion->id] ?? 0.0);
+            }
+        }
+
+        return $this->sawService->calculate($matrix, $weights, $types);
+    }
+
+    /**
+     * @param  array<string, mixed>  $saw
+     * @param  Collection<int, Supplier>  $suppliers
+     * @param  Collection<int, DssCriterion>  $criteria
+     * @param  array<int, float>  $weights
+     * @return array<string, mixed>
+     */
+    private function formatSaw(array $saw, Collection $suppliers, Collection $criteria, array $weights): array
+    {
+        $names = $suppliers->pluck('name', 'id');
+
+        $weightRows = [];
+        foreach ($criteria as $criterion) {
+            $weight = (float) ($weights[$criterion->id] ?? 0.0);
+            $weightRows[] = [
                 'criterion_id' => $criterion->id,
                 'code' => $criterion->code,
                 'name' => $criterion->name,
                 'type' => $criterion->type,
-                'weight' => round((float) ($ahp['criteria_weights'][$criterion->id] ?? 0.0), 6),
+                'weight' => round($weight, 6),
+                'weight_percent' => round($weight * 100, 2),
             ];
         }
 
+        $matrixRows = [];
+        $normalizedRows = [];
+        $weightedRows = [];
+        foreach ($suppliers as $supplier) {
+            $supplierId = $supplier->id;
+            $matrixRows[] = [
+                'supplier_id' => $supplierId,
+                'supplier_name' => $supplier->name,
+                'values' => $saw['matrix'][$supplierId] ?? [],
+            ];
+            $normalizedRows[] = [
+                'supplier_id' => $supplierId,
+                'supplier_name' => $supplier->name,
+                'values' => $saw['normalized'][$supplierId] ?? [],
+            ];
+            $weightedRows[] = [
+                'supplier_id' => $supplierId,
+                'supplier_name' => $supplier->name,
+                'values' => $saw['weighted'][$supplierId] ?? [],
+            ];
+        }
+
+        $scores = [];
+        foreach ($saw['scores'] as $supplierId => $score) {
+            $scores[] = [
+                'supplier_id' => (int) $supplierId,
+                'supplier_name' => $names[$supplierId] ?? 'Pemasok #'.$supplierId,
+                'rank' => (int) $score['rank'],
+                'score' => (float) $score['score'],
+                'is_best' => (int) $score['rank'] === 1,
+            ];
+        }
+
+        usort($scores, fn (array $a, array $b) => $a['rank'] <=> $b['rank']);
+
+        $best = $scores[0] ?? null;
+
         return [
-            'criteria_count' => $ahp['criteria_count'],
-            'lambda_max' => round((float) $ahp['lambda_max'], 6),
-            'ci' => round((float) $ahp['ci'], 6),
-            'ri' => round((float) $ahp['ri'], 6),
-            'cr' => round((float) $ahp['cr'], 6),
-            'is_consistent' => (bool) $ahp['is_consistent'],
-            'weights' => $weights,
+            'method' => 'SAW',
+            'weights' => $weightRows,
+            'matrix' => $matrixRows,
+            'normalized' => $normalizedRows,
+            'weighted' => $weightedRows,
+            'ranking' => array_values($saw['ranking']),
+            'best_id' => $best['supplier_id'] ?? null,
+            'best_name' => $best['supplier_name'] ?? null,
+            'scores' => $scores,
         ];
     }
 
-    /**
-     * Menyusun ringkasan VIKOR beserta peringkat tiap pemasok.
-     *
-     * @param  array<string, mixed>  $vikor
-     * @param  Collection<int, Supplier>  $suppliers
-     * @return array<string, mixed>
-     */
-    private function formatVikor(array $vikor, Collection $suppliers): array
+    private function formatPercent(float $value): string
     {
-        $names = $suppliers->pluck('name', 'id');
-
-        $scores = [];
-
-        foreach ($vikor['scores'] as $supplierId => $score) {
-            $scores[] = [
-                'supplier_id' => $supplierId,
-                'supplier_name' => $names[$supplierId] ?? 'Pemasok #'.$supplierId,
-                'rank' => $score['rank'],
-                'S' => $score['S'],
-                'R' => $score['R'],
-                'Q' => $score['Q'],
-                'classification' => $score['classification'],
-                'is_best' => $score['is_best'],
-            ];
-        }
-
-        return [
-            'v' => $vikor['v'],
-            'threshold' => $vikor['threshold'],
-            'ranking' => $vikor['ranking'],
-            'best_id' => $vikor['best_id'],
-            'best_classification' => $vikor['best_classification'],
-            'compromise_set' => $vikor['compromise_set'],
-            'has_advantage' => $vikor['has_advantage'],
-            'is_stable' => $vikor['is_stable'],
-            'scores' => $scores,
-        ];
+        return rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
     }
 
     /**

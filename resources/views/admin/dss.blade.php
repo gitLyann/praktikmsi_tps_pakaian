@@ -1,5 +1,5 @@
 @extends('layouts.app', [
-    'title' => 'Analisis DSS - AHP & VIKOR',
+    'title' => 'Analisis DSS - SAW',
     'sidebar' => true,
     'activeRoute' => 'dss',
     'dashboardRoute' => 'admin.dashboard'
@@ -9,10 +9,10 @@
     <div id="adminDss" data-dss>
         <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
             <div>
-                <h3 class="mb-1">Analisis DSS (AHP + VIKOR)</h3>
+                <h3 class="mb-1">Analisis DSS (SAW)</h3>
                 <p class="text-muted mb-0">
-                    Bobot kriteria dihitung dengan AHP, peringkat pemasok dengan VIKOR, dan kebutuhan
-                    restock disimulasikan dari penjualan {{ $restock['days'] }} hari terakhir.
+                    Bobot kriteria diisi langsung (total 100%), peringkat pemasok dihitung dengan metode SAW,
+                    dan kebutuhan restock disimulasikan dari penjualan {{ $restock['days'] }} hari terakhir.
                 </p>
             </div>
             <form method="POST" action="{{ route('admin.dss.run') }}">
@@ -40,8 +40,8 @@
         <x-ui.tabs
             :items="[
                 ['id' => 'dss-ringkasan', 'label' => 'Ringkasan', 'icon' => 'bi bi-speedometer2', 'active' => true],
-                ['id' => 'dss-bobot-ahp', 'label' => 'Bobot AHP', 'icon' => 'bi bi-diagram-3'],
-                ['id' => 'dss-ranking', 'label' => 'Ranking VIKOR', 'icon' => 'bi bi-trophy'],
+                ['id' => 'dss-bobot', 'label' => 'Bobot SAW', 'icon' => 'bi bi-sliders'],
+                ['id' => 'dss-ranking', 'label' => 'Ranking SAW', 'icon' => 'bi bi-trophy'],
                 ['id' => 'dss-restock', 'label' => 'Restock', 'icon' => 'bi bi-box-seam'],
                 ['id' => 'dss-pemasok', 'label' => 'Pemasok', 'icon' => 'bi bi-truck'],
                 ['id' => 'dss-riwayat', 'label' => 'Riwayat', 'icon' => 'bi bi-clock-history'],
@@ -77,7 +77,7 @@
                             <div class="lm-stat-label">Supplier Aktif</div>
                             <div class="lm-stat-value">{{ $activeSupplierCount }}</div>
                             <div class="lm-stat-note">
-                                alternatif VIKOR: {{ count($suppliers) }} pemasok terdaftar
+                                alternatif SAW: {{ count($suppliers) }} pemasok terdaftar
                             </div>
                         </div>
                     </div>
@@ -95,7 +95,7 @@
                             <div class="lm-stat-note">
                                 @if($latestRun)
                                     {{ $latestRun->created_at?->format('d/m/Y H:i') }}
-                                    &middot; CR {{ number_format((float) $latestRun->cr, 4) }}
+                                    &middot; {{ strtoupper((string) $latestRun->type) }}
                                 @else
                                     Belum ada analisis yang disimpan.
                                 @endif
@@ -107,190 +107,27 @@
 
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-primary text-white fw-bold">
-                    <h5 class="mb-0"><i class="bi bi-bar-chart-line me-2"></i>Ringkasan Bobot Kriteria (AHP)</h5>
+                    <h5 class="mb-0"><i class="bi bi-bar-chart-line me-2"></i>Ringkasan Bobot Kriteria (SAW)</h5>
                 </div>
                 <div class="card-body">
+                    <p class="text-muted small mb-3">
+                        Bobot diinput langsung oleh admin (total 100%). Metode SAW menormalisasi matriks keputusan lalu menjumlahkan
+                        bobot x nilai ternormalisasi untuk menghasilkan skor preferensi V.
+                    </p>
                     <div class="lm-metric-row mb-3">
                         <div class="lm-metric">
                             <div class="lm-metric-label">Jumlah Kriteria</div>
-                            <div class="lm-metric-value">{{ $ahp['criteria_count'] }}</div>
+                            <div class="lm-metric-value">{{ count($criteria ?? []) }}</div>
                         </div>
                         <div class="lm-metric">
-                            <div class="lm-metric-label">Lambda Max</div>
-                            <div class="lm-metric-value">{{ number_format($ahp['lambda_max'], 4) }}</div>
+                            <div class="lm-metric-label">Total Bobot</div>
+                            <div class="lm-metric-value {{ abs((float) ($weightForm['total_percent'] ?? 0) - 100) < 0.01 ? 'is-success' : 'is-danger' }}">{{ number_format((float) ($weightForm['total_percent'] ?? 0), 2) }}%</div>
                         </div>
                         <div class="lm-metric">
-                            <div class="lm-metric-label">CI</div>
-                            <div class="lm-metric-value">{{ number_format($ahp['ci'], 4) }}</div>
-                        </div>
-                        <div class="lm-metric">
-                            <div class="lm-metric-label">RI</div>
-                            <div class="lm-metric-value">{{ number_format($ahp['ri'], 4) }}</div>
-                        </div>
-                        <div class="lm-metric">
-                            <div class="lm-metric-label">CR</div>
-                            <div class="lm-metric-value {{ $ahp['is_consistent'] ? 'is-success' : 'is-danger' }}">
-                                {{ number_format($ahp['cr'], 4) }}
-                            </div>
-                        </div>
-                        <div class="lm-metric">
-                            <div class="lm-metric-label">Status Konsistensi</div>
-                            <div class="lm-metric-value {{ $ahp['is_consistent'] ? 'is-success' : 'is-danger' }}">
-                                {{ $ahp['is_consistent'] ? 'Konsisten' : 'Tidak Konsisten' }}
-                            </div>
+                            <div class="lm-metric-label">Pemasok Terbaik</div>
+                            <div class="lm-metric-value is-success">{{ $saw['best_name'] ?? '-' }}</div>
                         </div>
                     </div>
-
-                    <div class="lm-table-wrap">
-                        <table class="table table-bordered align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Kode</th>
-                                    <th>Kriteria</th>
-                                    <th>Tipe</th>
-                                    <th style="width: 260px;">Bobot</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse($ahp['weights'] as $weight)
-                                    <tr>
-                                        <td class="lm-score">{{ $weight['code'] }}</td>
-                                        <td>{{ $weight['name'] }}</td>
-                                        <td>
-                                            <span class="lm-badge {{ $weight['type'] === 'benefit' ? 'lm-badge-info' : 'lm-badge-neutral' }}">
-                                                {{ $weight['type'] === 'benefit' ? 'Benefit' : 'Cost' }}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <div class="d-flex align-items-center gap-2">
-                                                <span class="lm-score" style="min-width: 64px;">{{ number_format($weight['weight'], 4) }}</span>
-                                                <div class="lm-score-bar flex-grow: 1">
-                                                    <span style="width: {{ min(100, $weight['weight'] * 100) }}%"></span>
-                                                </div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="4" class="text-center text-muted py-4">Belum ada kriteria penilaian.</td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        {{-- ============================ BOBOT AHP ============================ --}}
-        <div data-dss-section="dss-bobot-ahp" class="d-none">
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-header bg-primary text-white fw-bold">
-                    <h5 class="mb-0"><i class="bi bi-diagram-3 me-2"></i>Form Matriks Perbandingan (Skala Saaty 1-9)</h5>
-                </div>
-                <div class="card-body">
-                    @if($matrix['criteria'] === [])
-                        <x-ui.empty-state
-                            icon="bi bi-list-check"
-                            title="Belum ada kriteria penilaian"
-                            description="Tambahkan kriteria pada tabel dss_criteria terlebih dahulu."
-                        />
-                    @else
-                        <p class="text-muted small">
-                            Isi kotak bagian atas diagonal: nilai perbandingan kriteria baris terhadap kolom
-                            (1 = sama penting, 9 = jauh lebih penting). Bagian bawah diagonal otomatis
-                            merupakan resiprok, diagonal selalu 1.
-                        </p>
-
-                        <form method="POST" action="{{ route('admin.dss.weights.store') }}">
-                            @csrf
-                            <div class="lm-table-wrap mb-3">
-                                <table class="table lm-matrix mb-0">
-                                    <thead>
-                                        <tr>
-                                            <th class="text-start">Kriteria \ Kriteria</th>
-                                            @foreach($matrix['criteria'] as $column)
-                                                <th>{{ $column['code'] }}</th>
-                                            @endforeach
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach($matrix['criteria'] as $rowIndex => $row)
-                                            <tr>
-                                                <th class="text-start" style="min-width: 180px;">
-                                                    {{ $row['code'] }}
-                                                    <span class="fw-normal small text-muted d-block">{{ $row['name'] }}</span>
-                                                </th>
-                                                @foreach($matrix['criteria'] as $columnIndex => $column)
-                                                    @if($rowIndex === $columnIndex)
-                                                        <td class="lm-score">1</td>
-                                                    @elseif($columnIndex > $rowIndex)
-                                                        <td>
-                                                            <input type="number" step="any" min="1" max="9"
-                                                                class="form-control form-control-sm text-center"
-                                                                name="values[{{ $matrix['cells'][$rowIndex][$columnIndex]['key'] }}]"
-                                                                value="{{ $matrix['cells'][$rowIndex][$columnIndex]['value'] !== null ? $matrix['cells'][$rowIndex][$columnIndex]['value'] : '' }}"
-                                                                placeholder="-">
-                                                        </td>
-                                                    @else
-                                                        <td class="lm-score text-muted">
-                                                            {{ $matrix['cells'][$rowIndex][$columnIndex]['value'] !== null ? number_format(1 / max((float) $matrix['cells'][$rowIndex][$columnIndex]['value'], 0.0001), 4) : '-' }}
-                                                        </td>
-                                                    @endif
-                                                @endforeach
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                <p class="text-muted small mb-0">
-                                    Nilai perbandingan yang tersimpan: <strong>{{ $ahp['criteria_count'] }}</strong>
-                                    kriteria, CR saat ini <strong>{{ number_format($ahp['cr'], 4) }}</strong>
-                                    ({{ $ahp['is_consistent'] ? 'konsisten' : 'belum konsisten' }}).
-                                </p>
-                                <button type="submit" class="btn btn-primary">
-                                    <i class="bi bi-save me-1"></i>Simpan Matriks &amp; Hitung Ulang
-                                </button>
-                            </div>
-                        </form>
-                    @endif
-                </div>
-            </div>
-
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-primary text-white fw-bold">
-                    <h5 class="mb-0"><i class="bi bi-list-ol me-2"></i>Bobot &amp; Uji Konsistensi</h5>
-                </div>
-                <div class="card-body">
-                    <div class="lm-metric-row mb-3">
-                        <div class="lm-metric">
-                            <div class="lm-metric-label">Lambda Max</div>
-                            <div class="lm-metric-value">{{ number_format($ahp['lambda_max'], 4) }}</div>
-                        </div>
-                        <div class="lm-metric">
-                            <div class="lm-metric-label">CI</div>
-                            <div class="lm-metric-value">{{ number_format($ahp['ci'], 4) }}</div>
-                        </div>
-                        <div class="lm-metric">
-                            <div class="lm-metric-label">RI</div>
-                            <div class="lm-metric-value">{{ number_format($ahp['ri'], 4) }}</div>
-                        </div>
-                        <div class="lm-metric">
-                            <div class="lm-metric-label">CR</div>
-                            <div class="lm-metric-value {{ $ahp['is_consistent'] ? 'is-success' : 'is-danger' }}">
-                                {{ number_format($ahp['cr'], 4) }}
-                            </div>
-                        </div>
-                        <div class="lm-metric">
-                            <div class="lm-metric-label">Status</div>
-                            <div class="lm-metric-value {{ $ahp['is_consistent'] ? 'is-success' : 'is-danger' }}">
-                                {{ $ahp['is_consistent'] ? 'Konsisten' : 'Tidak Konsisten' }}
-                            </div>
-                        </div>
-                    </div>
-
                     <div class="lm-table-wrap">
                         <table class="table table-bordered align-middle mb-0">
                             <thead class="table-light">
@@ -299,19 +136,25 @@
                                     <th>Kriteria</th>
                                     <th>Tipe</th>
                                     <th>Bobot</th>
+                                    <th>Bobot (%)</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @forelse($ahp['weights'] as $weight)
+                                @forelse($saw['weights'] as $weight)
                                     <tr>
                                         <td class="lm-score">{{ $weight['code'] }}</td>
                                         <td>{{ $weight['name'] }}</td>
-                                        <td>{{ $weight['type'] === 'benefit' ? 'Benefit' : 'Cost' }}</td>
-                                        <td class="lm-score">{{ number_format($weight['weight'], 4) }}</td>
+                                        <td>
+                                            <span class="lm-badge {{ $weight['type'] === 'benefit' ? 'lm-badge-approved' : 'lm-badge-pending' }}">
+                                                {{ $weight['type'] === 'benefit' ? 'Benefit' : 'Cost' }}
+                                            </span>
+                                        </td>
+                                        <td class="lm-score">{{ number_format((float) $weight['weight'], 4) }}</td>
+                                        <td class="lm-score">{{ number_format((float) $weight['weight_percent'], 2) }}%</td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="4" class="text-center text-muted py-4">Belum ada kriteria penilaian.</td>
+                                        <td colspan="5" class="text-center text-muted py-4">Belum ada kriteria penilaian.</td>
                                     </tr>
                                 @endforelse
                             </tbody>
@@ -321,77 +164,207 @@
             </div>
         </div>
 
-        {{-- ============================ RANKING VIKOR ============================ --}}
+        {{-- ============================ BOBOT SAW ============================ --}}
+        <div data-dss-section="dss-bobot" class="d-none">
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-primary text-white fw-bold">
+                    <h5 class="mb-0"><i class="bi bi-sliders me-2"></i>Input Bobot Kriteria (SAW)</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted mb-3">
+                        Isi bobot tiap kriteria dalam persen. <strong>Total wajib 100%</strong>. Pilih tipe <em>benefit</em> (lebih besar lebih baik)
+                        atau <em>cost</em> (lebih kecil lebih baik).
+                    </p>
+
+                    @if($errors->has('weights'))
+                        <div class="alert alert-danger py-2">{{ $errors->first('weights') }}</div>
+                    @endif
+
+                    @if(($weightForm['criteria'] ?? []) === [])
+                        <x-ui.empty-state icon="bi bi-sliders" title="Belum ada kriteria" description="Tambahkan kriteria DSS terlebih dahulu." />
+                    @else
+                        <form method="POST" action="{{ route('admin.dss.weights.store') }}" id="saw-weight-form">
+                            @csrf
+                            <div class="lm-table-wrap">
+                                <table class="table table-bordered align-middle mb-3">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Kode</th>
+                                            <th>Kriteria</th>
+                                            <th style="width: 160px;">Tipe</th>
+                                            <th style="width: 180px;">Bobot (%)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach(($weightForm['criteria'] ?? []) as $index => $criterion)
+                                            <tr>
+                                                <td class="lm-score">{{ $criterion['code'] ?? '' }}</td>
+                                                <td>
+                                                    {{ $criterion['name'] ?? '' }}
+                                                    <input type="hidden" name="weights[{{ $index }}][criterion_id]" value="{{ $criterion['id'] }}">
+                                                </td>
+                                                <td>
+                                                    <select class="form-select form-select-sm" name="weights[{{ $index }}][type]">
+                                                        <option value="benefit" {{ ($criterion['type'] ?? 'benefit') === 'benefit' ? 'selected' : '' }}>Benefit</option>
+                                                        <option value="cost" {{ ($criterion['type'] ?? 'benefit') === 'cost' ? 'selected' : '' }}>Cost</option>
+                                                    </select>
+                                                </td>
+                                                <td>
+                                                    <input type="number" step="0.01" min="0" max="100"
+                                                        class="form-control form-control-sm text-end saw-weight-input"
+                                                        name="weights[{{ $index }}][weight_percent]"
+                                                        value="{{ old('weights.'.$index.'.weight_percent', $criterion['weight_percent'] ?? 0) }}"
+                                                        required>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <th colspan="3" class="text-end">Total</th>
+                                            <th class="text-end">
+                                                <span id="saw-weight-total" class="fw-bold">{{ number_format((float) ($weightForm['total_percent'] ?? 0), 2) }}</span>%
+                                                <span id="saw-weight-status" class="ms-2 small {{ abs((float) ($weightForm['total_percent'] ?? 0) - 100) < 0.01 ? 'text-success' : 'text-danger' }}">
+                                                    {{ abs((float) ($weightForm['total_percent'] ?? 0) - 100) < 0.01 ? 'Valid' : 'Harus 100%' }}
+                                                </span>
+                                            </th>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <p class="text-muted small mb-0">Rumus SAW: normalisasi benefit <code>r_ij = x_ij / max(x_ij)</code>, cost <code>r_ij = min(x_ij) / x_ij</code>, skor <code>V_i = &Sigma; (w_j x r_ij)</code>.</p>
+                                <button type="submit" class="btn btn-primary" id="saw-weight-submit">
+                                    <i class="bi bi-save me-1"></i>Simpan Bobot
+                                </button>
+                            </div>
+                        </form>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        {{-- ============================ RANKING SAW ============================ --}}
         <div data-dss-section="dss-ranking" class="d-none">
             <div class="card shadow-sm border-0 mb-4">
                 <div class="card-header bg-primary text-white fw-bold">
-                    <h5 class="mb-0"><i class="bi bi-trophy me-2"></i>Peringkat Pemasok (S, R, Q)</h5>
+                    <h5 class="mb-0"><i class="bi bi-trophy me-2"></i>Hasil Perhitungan SAW</h5>
                 </div>
                 <div class="card-body">
                     <div class="lm-metric-row mb-4">
                         <div class="lm-metric">
-                            <div class="lm-metric-label">Bobot v</div>
-                            <div class="lm-metric-value">{{ number_format($vikor['v'], 2) }}</div>
+                            <div class="lm-metric-label">Metode</div>
+                            <div class="lm-metric-value">SAW</div>
                         </div>
                         <div class="lm-metric">
-                            <div class="lm-metric-label">Ambang DQ</div>
-                            <div class="lm-metric-value">{{ number_format($vikor['threshold'], 4) }}</div>
+                            <div class="lm-metric-label">Jumlah Alternatif</div>
+                            <div class="lm-metric-value">{{ count($saw['scores'] ?? []) }}</div>
                         </div>
                         <div class="lm-metric">
-                            <div class="lm-metric-label">Klasifikasi Terbaik</div>
-                            <div class="lm-metric-value">{{ $vikor['best_classification'] }}</div>
-                        </div>
-                        <div class="lm-metric">
-                            <div class="lm-metric-label">Keunggulan (C1)</div>
-                            <div class="lm-metric-value {{ $vikor['has_advantage'] ? 'is-success' : 'is-danger' }}">
-                                {{ $vikor['has_advantage'] ? 'Diterima' : 'Belum' }}
-                            </div>
-                        </div>
-                        <div class="lm-metric">
-                            <div class="lm-metric-label">Stabilitas (C2)</div>
-                            <div class="lm-metric-value {{ $vikor['is_stable'] ? 'is-success' : 'is-danger' }}">
-                                {{ $vikor['is_stable'] ? 'Diterima' : 'Belum' }}
-                            </div>
+                            <div class="lm-metric-label">Peringkat 1</div>
+                            <div class="lm-metric-value is-success">{{ $saw['best_name'] ?? '-' }}</div>
                         </div>
                     </div>
 
-                    @if($vikor['scores'] === [])
-                        <div class="lm-empty">
-                            <i class="bi bi-clipboard-data"></i>
-                            <div class="lm-empty-title">Belum ada skor pemasok</div>
-                            <div class="lm-empty-text">
-                                Staff belum mengisi penilaian pemasok. Akses halaman Penilaian Pemasok untuk mengisi skor.
-                            </div>
-                        </div>
+                    @if(($saw['scores'] ?? []) === [])
+                        <x-ui.empty-state icon="bi bi-clipboard-data" title="Belum ada skor pemasok" description="Isi skor penilaian pemasok (menu DSS Kasir/admin) agar perhitungan SAW bisa ditampilkan." />
                     @else
+                        <h6 class="fw-bold mb-2">1. Matriks Keputusan (X)</h6>
+                        <div class="lm-table-wrap mb-4">
+                            <table class="table table-bordered align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Alternatif</th>
+                                        @foreach(($saw['weights'] ?? []) as $w)
+                                            <th class="text-center">{{ $w['code'] }} <small class="text-muted d-block">{{ $w['type'] }}</small></th>
+                                        @endforeach
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach(($saw['matrix'] ?? []) as $row)
+                                        <tr>
+                                            <th class="text-start">{{ $row['supplier_name'] ?? '-' }}</th>
+                                            @foreach(($saw['weights'] ?? []) as $w)
+                                                <td class="text-center lm-score">{{ number_format((float) ($row['values'][$w['criterion_id']] ?? 0), 2) }}</td>
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <h6 class="fw-bold mb-2">2. Normalisasi Matriks (R)</h6>
+                        <div class="lm-table-wrap mb-4">
+                            <table class="table table-bordered align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Alternatif</th>
+                                        @foreach(($saw['weights'] ?? []) as $w)
+                                            <th class="text-center">{{ $w['code'] }}</th>
+                                        @endforeach
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach(($saw['normalized'] ?? []) as $row)
+                                        <tr>
+                                            <th class="text-start">{{ $row['supplier_name'] ?? '-' }}</th>
+                                            @foreach(($saw['weights'] ?? []) as $w)
+                                                <td class="text-center lm-score">{{ number_format((float) ($row['values'][$w['criterion_id']] ?? 0), 4) }}</td>
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <h6 class="fw-bold mb-2">3. Nilai Terbobot (w x r)</h6>
+                        <div class="lm-table-wrap mb-4">
+                            <table class="table table-bordered align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Alternatif</th>
+                                        @foreach(($saw['weights'] ?? []) as $w)
+                                            <th class="text-center">{{ $w['code'] }} <small class="text-muted d-block">{{ number_format((float) ($w['weight_percent'] ?? 0), 2) }}%</small></th>
+                                        @endforeach
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach(($saw['weighted'] ?? []) as $row)
+                                        <tr>
+                                            <th class="text-start">{{ $row['supplier_name'] ?? '-' }}</th>
+                                            @foreach(($saw['weights'] ?? []) as $w)
+                                                <td class="text-center lm-score">{{ number_format((float) ($row['values'][$w['criterion_id']] ?? 0), 6) }}</td>
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <h6 class="fw-bold mb-2">4. Hasil Akhir &amp; Ranking (V)</h6>
                         <div class="lm-table-wrap">
                             <table class="table table-bordered align-middle mb-0">
                                 <thead class="table-light">
                                     <tr>
                                         <th style="width: 90px;">Peringkat</th>
                                         <th>Pemasok</th>
-                                        <th>S</th>
-                                        <th>R</th>
-                                        <th>Q</th>
-                                        <th>Label Solusi</th>
+                                        <th>Skor Preferensi (V)</th>
+                                        <th>Keterangan</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach($vikor['scores'] as $score)
+                                    @foreach(($saw['scores'] ?? []) as $score)
                                         <tr>
+                                            <td><span class="lm-badge lm-badge-rank {{ ($score['rank'] ?? 0) === 1 ? 'is-top' : '' }}">#{{ $score['rank'] ?? '-' }}</span></td>
+                                            <td>{{ $score['supplier_name'] ?? '-' }}</td>
+                                            <td class="lm-score">{{ number_format((float) ($score['score'] ?? 0), 6) }}</td>
                                             <td>
-                                                <span class="lm-badge lm-badge-rank {{ $score['rank'] === 1 ? 'is-top' : '' }}">
-                                                    #{{ $score['rank'] }}
-                                                </span>
-                                            </td>
-                                            <td>{{ $score['supplier_name'] }}</td>
-                                            <td class="lm-score">{{ number_format($score['S'], 4) }}</td>
-                                            <td class="lm-score">{{ number_format($score['R'], 4) }}</td>
-                                            <td class="lm-score">{{ number_format($score['Q'], 4) }}</td>
-                                            <td>
-                                                <span class="lm-badge {{ $score['is_best'] ? 'lm-badge-approved' : 'lm-badge-neutral' }}">
-                                                    {{ $score['classification'] }}
-                                                </span>
+                                                @if(!empty($score['is_best']))
+                                                    <span class="lm-badge lm-badge-approved">Terbaik (V terbesar)</span>
+                                                @else
+                                                    <span class="lm-badge lm-badge-neutral">Alternatif</span>
+                                                @endif
                                             </td>
                                         </tr>
                                     @endforeach
@@ -407,12 +380,8 @@
                     <h5 class="mb-0"><i class="bi bi-table me-2"></i>Data Skor Penilaian Pemasok</h5>
                 </div>
                 <div class="card-body">
-                    @if($suppliers === [])
-                        <x-ui.empty-state
-                            icon="bi bi-truck"
-                            title="Belum ada pemasok"
-                            description="Data pemasok dipakai sebagai alternatif dalam VIKOR."
-                        />
+                    @if(($suppliers ?? []) === [])
+                        <x-ui.empty-state icon="bi bi-truck" title="Belum ada pemasok" description="Data pemasok dipakai sebagai alternatif dalam SAW." />
                     @else
                         <div class="lm-table-wrap">
                             <table class="table table-bordered align-middle mb-0">
@@ -425,13 +394,11 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach($suppliers as $supplier)
+                                    @foreach($suppliers as $supplierRow)
                                         <tr>
-                                            <th class="text-start">{{ $supplier['supplier_name'] }}</th>
-                                            @foreach($supplier['scores'] as $score)
-                                                <td class="text-center lm-score">
-                                                    {{ $score['score'] !== null ? number_format($score['score'], 2) : '-' }}
-                                                </td>
+                                            <th class="text-start">{{ $supplierRow['supplier_name'] }}</th>
+                                            @foreach($supplierRow['scores'] as $scoreRow)
+                                                <td class="text-center lm-score">{{ $scoreRow['score'] !== null ? number_format((float) $scoreRow['score'], 2) : '-' }}</td>
                                             @endforeach
                                         </tr>
                                     @endforeach
@@ -471,7 +438,7 @@
                         </div>
                     </div>
 
-                    @if($restock['items'] === [])
+                    @if(($restock['items'] ?? collect()) === [] || (is_countable($restock['items'] ?? []) && count($restock['items'] ?? []) === 0))
                         <div class="lm-empty">
                             <i class="bi bi-box-seam"></i>
                             <div class="lm-empty-title">Belum ada produk yang dipantau</div>
@@ -660,7 +627,7 @@
                     <h5 class="mb-0"><i class="bi bi-truck me-2"></i>Daftar Pemasok &amp; Relasi Produk</h5>
                 </div>
                 <div class="card-body">
-                    @if($suppliers === [])
+                    @if(($suppliers ?? []) === [])
                         <x-ui.empty-state
                             icon="bi bi-truck"
                             title="Belum ada pemasok"
@@ -878,15 +845,12 @@
                             <table class="table table-bordered align-middle mb-0">
                                 <thead class="table-light">
                                     <tr>
-                                        <th>#</th>
-                                        <th>Nama Run</th>
-                                        <th>Jenis</th>
+                                        <th style="width: 70px;">ID</th>
+                                        <th>Nama</th>
+                                        <th>Metode</th>
                                         <th>Status</th>
-                                        <th>Lambda Max</th>
-                                        <th>CI</th>
-                                        <th>RI</th>
-                                        <th>CR</th>
-                                        <th>Konsisten</th>
+                                        <th>Kriteria</th>
+                                        <th>Catatan</th>
                                         <th>Dibuat</th>
                                     </tr>
                                 </thead>
@@ -901,19 +865,8 @@
                                                     {{ $run->status === 'completed' ? 'Selesai' : 'Draft' }}
                                                 </span>
                                             </td>
-                                            <td class="lm-score">{{ $run->lambda_max !== null ? number_format($run->lambda_max, 4) : '-' }}</td>
-                                            <td class="lm-score">{{ $run->ci !== null ? number_format($run->ci, 4) : '-' }}</td>
-                                            <td class="lm-score">{{ $run->ri !== null ? number_format($run->ri, 4) : '-' }}</td>
-                                            <td class="lm-score">{{ $run->cr !== null ? number_format($run->cr, 4) : '-' }}</td>
-                                            <td>
-                                                @if($run->is_consistent === null)
-                                                    <span class="lm-badge lm-badge-neutral">-</span>
-                                                @elseif($run->is_consistent)
-                                                    <span class="lm-badge lm-badge-approved">Ya</span>
-                                                @else
-                                                    <span class="lm-badge lm-badge-rejected">Tidak</span>
-                                                @endif
-                                            </td>
+                                            <td class="lm-score">{{ $run->criteria_count ?? '-' }}</td>
+                                            <td>{{ \Illuminate\Support\Str::limit((string) ($run->notes ?? '-'), 60) }}</td>
                                             <td>{{ $run->created_at?->format('d/m/Y H:i') }}</td>
                                         </tr>
                                     @endforeach
@@ -932,4 +885,36 @@
         'rootId' => 'adminDss',
         'defaultSection' => 'dss-ringkasan',
     ])
+    <script>
+        (function () {
+            var form = document.getElementById('saw-weight-form');
+            if (!form) { return; }
+            var inputs = form.querySelectorAll('.saw-weight-input');
+            var totalEl = document.getElementById('saw-weight-total');
+            var statusEl = document.getElementById('saw-weight-status');
+            var submit = document.getElementById('saw-weight-submit');
+
+            function recalc() {
+                var total = 0;
+                inputs.forEach(function (input) {
+                    var value = parseFloat(input.value);
+                    if (!isNaN(value)) { total += value; }
+                });
+                var rounded = Math.round(total * 100) / 100;
+                if (totalEl) { totalEl.textContent = rounded.toFixed(2); }
+                var ok = Math.abs(total - 100) <= 0.01;
+                if (statusEl) {
+                    statusEl.textContent = ok ? 'Valid' : 'Harus 100%';
+                    statusEl.className = 'ms-2 small ' + (ok ? 'text-success' : 'text-danger');
+                }
+                if (submit) { submit.disabled = !ok; }
+            }
+
+            inputs.forEach(function (input) {
+                input.addEventListener('input', recalc);
+                input.addEventListener('change', recalc);
+            });
+            recalc();
+        })();
+    </script>
 @endpush

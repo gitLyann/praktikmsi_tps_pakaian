@@ -33,8 +33,15 @@ class SawService
     {
         $criteriaIds = array_keys($weights);
 
+        if ($criteriaIds === [] && $decisionMatrix !== []) {
+            $first = reset($decisionMatrix);
+            $criteriaIds = is_array($first) ? array_keys($first) : [];
+        }
+
         if ($criteriaIds === [] || $decisionMatrix === []) {
-            return $this->emptyResult($weights);
+            $normalizedWeights = $this->normalizeWeights($weights, $criteriaIds);
+
+            return $this->emptyResult($normalizedWeights);
         }
 
         $normalizedWeights = $this->normalizeWeights($weights, $criteriaIds);

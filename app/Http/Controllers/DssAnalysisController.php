@@ -15,8 +15,8 @@ use Illuminate\View\View;
 /**
  * Halaman analisis DSS untuk admin (manager).
  *
- * Admin membaca hasil AHP (bobot & konsistensi), ranking VIKOR, dan
- * rekomendasi restock, lalu menyimpan analisis sebagai riwayat run.
+ * Admin membaca bobot SAW, ranking pemasok, dan rekomendasi restock,
+ * lalu menyimpan analisis sebagai riwayat run.
  */
 class DssAnalysisController extends Controller
 {
@@ -25,7 +25,7 @@ class DssAnalysisController extends Controller
     ) {}
 
     /**
-     * Ringkasan hasil analisis DSS (AHP, VIKOR, rekomendasi restock).
+     * Ringkasan hasil analisis DSS (SAW + rekomendasi restock).
      */
     public function summary(Request $request): JsonResponse|View
     {
@@ -35,23 +35,21 @@ class DssAnalysisController extends Controller
             return response()->json($analysis);
         }
 
-        $ahp = $analysis['ahp'];
-        $vikor = $analysis['vikor'];
+        $saw = $analysis['saw'];
         $restock = $analysis['restock'];
         $latestRun = $this->analysis->latestCompletedRun();
 
         return view('admin.dss', [
-            'title' => 'Analisis DSS - AHP & VIKOR',
+            'title' => 'Analisis DSS - SAW',
             'sidebar' => true,
             'activeRoute' => 'dss',
             'dashboardRoute' => 'admin.dashboard',
-            'ahp' => $ahp,
-            'vikor' => $vikor,
+            'saw' => $saw,
             'restock' => $restock,
             'criteria' => $this->analysis->criteriaWithWeights(),
             'suppliers' => $this->analysis->suppliersWithScores(),
             'runs' => DssRun::query()->latest()->limit(10)->get(),
-            'matrix' => $this->analysis->comparisonMatrix(),
+            'weightForm' => $this->analysis->weightForm(),
             'latestRun' => $latestRun,
             'activeSupplierCount' => $this->analysis->activeSupplierCount(),
             'restockRequests' => RestockRequest::query()
@@ -80,53 +78,26 @@ class DssAnalysisController extends Controller
     }
 
     /**
-     * Menyimpan matriks perbandingan kriteria (AHP) dari form admin.
+     * Menyimpan bobot kriteria SAW dari form admin.
      */
     public function saveWeights(Request $request): JsonResponse|RedirectResponse
     {
         $validated = $request->validate([
-            'values' => ['required', 'array'],
-            'values.*' => ['nullable', 'numeric', 'min:1', 'max:9'],
+            'weights' => ['required', 'array', 'min:1'],
+            'weights.*.criterion_id' => ['required', 'integer', 'exists:dss_criteria,id'],
+            'weights.*.weight_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+            'weights.*.type' => ['required', 'in:benefit,cost'],
         ]);
 
-        $comparisons = [];
-
-        foreach ($validated['values'] as $key => $value) {
-            if ($value === null || $value === '') {
-                continue;
-            }
-
-            $parts = explode('-', (string) $key);
-
-            if (count($parts) !== 2) {
-                continue;
-            }
-
-            $comparisons[] = [
-                'criterion_a_id' => (int) $parts[0],
-                'criterion_b_id' => (int) $parts[1],
-                'value' => (float) $value,
-            ];
-        }
-
-        $result = $this->analysis->saveComparisons($comparisons);
+        $result = $this->analysis->saveWeights($validated['weights']);
 
         if ($request->expectsJson()) {
-            return response()->json([
-                'saved' => $result['saved'],
-                'criteria_weights' => $result['criteria_weights'],
-                'lambda_max' => $result['lambda_max'],
-                'ci' => $result['ci'],
-                'ri' => $result['ri'],
-                'cr' => $result['cr'],
-                'is_consistent' => $result['is_consistent'],
-            ]);
+            return response()->json($result);
         }
 
         return redirect()
-            ->route('admin.dss')->withFragment('dss-bobot-ahp')
-            ->with('success', 'Bobot AHP disimpan ('.$result['saved'].' perbandingan, CR = '
-                .number_format($result['cr'], 4).').');
+            ->route('admin.dss')->withFragment('dss-bobot')
+            ->with('success', 'Bobot SAW disimpan. Total '.$result['total_percent'].'%.');
     }
 
     /**

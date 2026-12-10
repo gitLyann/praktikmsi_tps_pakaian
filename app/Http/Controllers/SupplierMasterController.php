@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Halaman master data pemasok untuk admin dan staff. Admin punya hak penuh
  * (tambah, ubah, hapus), sedangkan staff hanya boleh menambah dan mengubah
- * data. Data di sini dipakai bersama oleh modul DSS (penilaian VIKOR) dan
+ * data. Data di sini dipakai bersama oleh modul DSS (penilaian SAW) dan
  * form pengajuan restock.
  */
 class SupplierMasterController extends Controller

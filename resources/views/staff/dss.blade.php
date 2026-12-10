@@ -12,7 +12,7 @@
                 <h3 class="mb-1">DSS Kasir (Rekomendasi Restock &amp; Penilaian Pemasok)</h3>
                 <p class="text-muted mb-0">
                     Lihat produk yang perlu restock, ajukan pembelian ke Manager, lalu isi skor
-                    penilaian pemasok. Bobot AHP di bawah dipakai otomatis admin saat menjalankan analisis VIKOR.
+                    penilaian pemasok. Bobot SAW di bawah dipakai otomatis saat analisis peringkat pemasok.
                 </p>
             </div>
             <span class="badge bg-primary bg-opacity-10 text-primary">
@@ -189,7 +189,7 @@
         <div data-dss-section="dss-penilaian" class="d-none">
             <div class="card shadow-sm border-0 mb-4">
                 <div class="card-header bg-primary text-white fw-bold">
-                    <h5 class="mb-0"><i class="bi bi-diagram-3 me-2"></i>Kriteria Penilaian &amp; Bobot AHP</h5>
+                    <h5 class="mb-0"><i class="bi bi-sliders me-2"></i>Kriteria Penilaian &amp; Bobot SAW</h5>
                 </div>
                 <div class="card-body">
                     @forelse($criteria as $criterion)
@@ -299,11 +299,10 @@
                 </div>
                 <div class="card-body">
                     <p class="text-muted small">
-                        Ranking dihitung otomatis dari skor penilaian memakai metode VIKOR. Data ini hanya
-                        dibaca, perhitungannya dilakukan admin saat menjalankan analisis.
+                        Ranking dihitung otomatis dari skor penilaian memakai metode SAW. Data ini hanya dibaca; analisis dijalankan admin.
                     </p>
 
-                    @if($vikor['scores'] === [])
+                    @if(($saw['scores'] ?? []) === [])
                         <x-ui.empty-state
                             icon="bi bi-bar-chart"
                             title="Belum ada skor pemasok"
@@ -312,24 +311,16 @@
                     @else
                         <div class="lm-metric-row mb-4">
                             <div class="lm-metric">
-                                <div class="lm-metric-label">Bobot v</div>
-                                <div class="lm-metric-value">{{ number_format($vikor['v'], 2) }}</div>
+                                <div class="lm-metric-label">Metode</div>
+                                <div class="lm-metric-value">SAW</div>
                             </div>
                             <div class="lm-metric">
-                                <div class="lm-metric-label">Klasifikasi Terbaik</div>
-                                <div class="lm-metric-value">{{ $vikor['best_classification'] }}</div>
+                                <div class="lm-metric-label">Peringkat 1</div>
+                                <div class="lm-metric-value is-success">{{ $saw['best_name'] ?? '-' }}</div>
                             </div>
                             <div class="lm-metric">
-                                <div class="lm-metric-label">Keunggulan (C1)</div>
-                                <div class="lm-metric-value {{ $vikor['has_advantage'] ? 'is-success' : 'is-danger' }}">
-                                    {{ $vikor['has_advantage'] ? 'Diterima' : 'Belum' }}
-                                </div>
-                            </div>
-                            <div class="lm-metric">
-                                <div class="lm-metric-label">Stabilitas (C2)</div>
-                                <div class="lm-metric-value {{ $vikor['is_stable'] ? 'is-success' : 'is-danger' }}">
-                                    {{ $vikor['is_stable'] ? 'Diterima' : 'Belum' }}
-                                </div>
+                                <div class="lm-metric-label">Jumlah Alternatif</div>
+                                <div class="lm-metric-value">{{ count($saw['scores'] ?? []) }}</div>
                             </div>
                         </div>
 
@@ -339,28 +330,26 @@
                                     <tr>
                                         <th style="width: 90px;">Peringkat</th>
                                         <th>Pemasok</th>
-                                        <th>S</th>
-                                        <th>R</th>
-                                        <th>Q</th>
-                                        <th>Label Solusi</th>
+                                        <th>Skor Preferensi (V)</th>
+                                        <th>Keterangan</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach($vikor['scores'] as $score)
+                                    @foreach(($saw['scores'] ?? []) as $score)
                                         <tr>
                                             <td>
-                                                <span class="lm-badge lm-badge-rank {{ $score['rank'] === 1 ? 'is-top' : '' }}">
-                                                    #{{ $score['rank'] }}
+                                                <span class="lm-badge lm-badge-rank {{ ($score['rank'] ?? 0) === 1 ? 'is-top' : '' }}">
+                                                    #{{ $score['rank'] ?? '-' }}
                                                 </span>
                                             </td>
-                                            <td>{{ $score['supplier_name'] }}</td>
-                                            <td class="lm-score">{{ number_format($score['S'], 4) }}</td>
-                                            <td class="lm-score">{{ number_format($score['R'], 4) }}</td>
-                                            <td class="lm-score">{{ number_format($score['Q'], 4) }}</td>
+                                            <td>{{ $score['supplier_name'] ?? '-' }}</td>
+                                            <td class="lm-score">{{ number_format((float) ($score['score'] ?? 0), 6) }}</td>
                                             <td>
-                                                <span class="lm-badge {{ $score['is_best'] ? 'lm-badge-approved' : 'lm-badge-neutral' }}">
-                                                    {{ $score['classification'] }}
-                                                </span>
+                                                @if(!empty($score['is_best']))
+                                                    <span class="lm-badge lm-badge-approved">Terbaik (V terbesar)</span>
+                                                @else
+                                                    <span class="lm-badge lm-badge-neutral">Alternatif</span>
+                                                @endif
                                             </td>
                                         </tr>
                                     @endforeach

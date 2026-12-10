@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Admin menambah, mengubah, menonaktifkan, dan menghapus pemasok beserta
  * penawaran produknya (harga beli, minimum order, lead time). Data pemasok
- * dipakai sebagai alternatif dalam VIKOR dan sebagai pemilik rekomendasi
+ * dipakai sebagai alternatif dalam DSS (SAW) dan sebagai pemilik rekomendasi
  * restock, jadi pemasok yang sudah dipakai tidak bisa dihapus sembarangan.
  */
 class DssSupplierController extends Controller

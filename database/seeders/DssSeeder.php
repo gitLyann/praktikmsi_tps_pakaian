@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Models\Category;
 use App\Models\DssCriterion;
-use App\Models\DssCriterionComparison;
 use App\Models\Product;
 use App\Models\ProductSupplier;
 use App\Models\Supplier;
@@ -37,61 +36,48 @@ class DssSeeder extends Seeder
             'contact_name' => 'Siti Nurhaliza',
             'phone' => '0813-5566-7788',
             'email' => 'order@abadi-semarang.test',
-            'address' => 'Jl. Majapahit No. 12',
+            'address' => 'Jl. Pandanaran No. 88',
             'city' => 'Semarang',
-            'lead_time_days' => 10,
+            'lead_time_days' => 5,
             'min_order_qty' => 50,
             'rating' => 4.20,
         ],
         [
             'code' => 'SUP-003',
-            'name' => 'Textile Surabaya Jaya',
-            'contact_name' => 'Budi Santoso',
-            'phone' => '0857-8899-0011',
-            'email' => 'cs@surabayajaya-textile.test',
-            'address' => 'Jl. Suk industrial No. 8',
+            'name' => 'Garment Surabaya Jaya',
+            'contact_name' => 'Budi Hartono',
+            'phone' => '0815-8899-0011',
+            'email' => 'cs@surabaya-jaya.test',
+            'address' => 'Jl. Rungkut Industri No. 12',
             'city' => 'Surabaya',
-            'lead_time_days' => 5,
+            'lead_time_days' => 10,
             'min_order_qty' => 20,
-            'rating' => 4.80,
+            'rating' => 4.00,
         ],
         [
             'code' => 'SUP-004',
-            'name' => 'Konveksi Yogyakarta Langgeng',
-            'contact_name' => 'Dewi Lestari',
-            'phone' => '0878-1122-3344',
-            'email' => 'halo@langgeng-yogya.test',
-            'address' => 'Jl. Malioboro No. 77',
-            'city' => 'Yogyakarta',
-            'lead_time_days' => 14,
-            'min_order_qty' => 25,
-            'rating' => 3.90,
-        ],
-        [
-            'code' => 'SUP-005',
-            'name' => 'Konveksi Jakarta Makmur',
-            'contact_name' => 'Rudi Hartono',
-            'phone' => '0899-5566-7788',
-            'email' => 'info@makmur-jakarta.test',
-            'address' => 'Jl. Industri No. 3',
-            'city' => 'Jakarta',
-            'lead_time_days' => 3,
-            'min_order_qty' => 10,
-            'rating' => 4.10,
+            'name' => 'Textile Solo Mandiri',
+            'contact_name' => 'Rina Wulandari',
+            'phone' => '0821-3344-5566',
+            'email' => 'admin@solo-mandiri.test',
+            'address' => 'Jl. Slamet Riyadi No. 201',
+            'city' => 'Solo',
+            'lead_time_days' => 4,
+            'min_order_qty' => 30,
+            'rating' => 4.70,
         ],
     ];
 
     /**
-     * Kriteria penilaian DSS beserta bobot acuan.
-     *
-     * Bobot di sini adalah "kebenaran" (ground truth) yang dipakai untuk
-     * membangun matriks perbandingan, sehingga matriks yang dihasilkan
-     * konsisten (CR = 0) dan bisa dipakai sebagai contoh analisis.
+     * Kriteria AHP/SAW standar untuk pemilihan pemasok pakaian.
+     * - Bobot adalah bobot acuan (dipakai langsung oleh SAW); total = 1.0000.
+     * - `type` menentukan arah normalisasi: cost (lebih kecil lebih baik) /
+     *   benefit (lebih besar lebih baik).
      */
     private const CRITERIA = [
         [
             'code' => 'harga',
-            'name' => 'Harga Beli',
+            'name' => 'Harga',
             'description' => 'Harga beli per unit dari pemasok. Kriteria cost: semakin murah semakin baik.',
             'type' => 'cost',
             'weight' => 0.30,
@@ -99,24 +85,24 @@ class DssSeeder extends Seeder
         ],
         [
             'code' => 'kualitas',
-            'name' => 'Kualitas Material',
-            'description' => 'Kualitas kain dan hasil jahitan. Kriteria benefit: semakin tinggi semakin baik.',
+            'name' => 'Kualitas Produk',
+            'description' => 'Mutu bahan/jahitan dan tingkat kecacatan. Kriteria benefit.',
             'type' => 'benefit',
             'weight' => 0.25,
             'sort_order' => 2,
         ],
         [
             'code' => 'lead_time',
-            'name' => 'Lead Time Pengiriman',
-            'description' => 'Lama waktu dari pesanan sampai barang diterima. Kriteria cost: semakin cepat semakin baik.',
+            'name' => 'Lead Time',
+            'description' => 'Waktu pengiriman dari pemesanan sampai barang diterima (hari). Kriteria cost.',
             'type' => 'cost',
             'weight' => 0.18,
             'sort_order' => 3,
         ],
         [
             'code' => 'reputasi',
-            'name' => 'Reputasi & Relasi',
-            'description' => 'Reputasi Supplier dan kelengkapan administrasi. Kriteria benefit.',
+            'name' => 'Reputasi Pemasok',
+            'description' => 'Rekam jejak ketepatan pengiriman dan konsistensi. Kriteria benefit.',
             'type' => 'benefit',
             'weight' => 0.12,
             'sort_order' => 4,
@@ -140,8 +126,7 @@ class DssSeeder extends Seeder
     ];
 
     /**
-     * Seeder data dasar DSS: pemasok, penawaran produk, kriteria AHP,
-     * dan matriks perbandingan pairwise.
+     * Seeder data dasar DSS: pemasok, penawaran produk, dan kriteria SAW.
      *
      * Idempoten: dijalankan berkali-kali tidak menggandakan data.
      */
@@ -156,10 +141,6 @@ class DssSeeder extends Seeder
 
     /**
      * Membuat produk contoh bila tabel produk masih kosong.
-     *
-     * Needed supaya seeder tetap menghasilkan data DSS yang utuh pada
-     * database kosong (mis. hasil `migrate:fresh --seed`), tanpa menyentuh
-     * produk yang sudah ada.
      */
     private function ensureDemoProducts(): void
     {
@@ -212,7 +193,6 @@ class DssSeeder extends Seeder
         $products = Product::orderBy('id')->get();
 
         foreach ($products as $product) {
-            // Setiap produk dilayani 3 pemasok pertama, digeser mengikuti urutan id produk.
             $offset = ($product->id - 1) % max($suppliers->count(), 1);
             $picked = collect();
 
@@ -221,7 +201,6 @@ class DssSeeder extends Seeder
             }
 
             foreach ($picked->values() as $index => $supplier) {
-                // Harga beli berada di rentang 55%-80% harga jual produk.
                 $ratio = [0.78, 0.68, 0.58][$index] ?? 0.65;
 
                 ProductSupplier::updateOrCreate(
@@ -242,39 +221,15 @@ class DssSeeder extends Seeder
     }
 
     /**
-     * Menyimpan kriteria AHP beserta bobot acuan dan matriks perbandingan.
+     * Menyimpan kriteria SAW beserta bobot (total 1.0000).
      */
     private function seedCriteria(): void
     {
-        $criteria = collect();
-
         foreach (self::CRITERIA as $data) {
-            $criteria->push(DssCriterion::updateOrCreate(
+            DssCriterion::updateOrCreate(
                 ['code' => $data['code']],
                 array_merge($data, ['is_active' => true])
-            ));
-        }
-
-        $criteria = $criteria->sortBy('sort_order')->values();
-
-        // Matriks perbandingan dibangun dari perbandingan bobot acuan,
-        // sehingga matriks konsisten (CR = 0) dan bisa dipakai contoh analisis.
-        foreach ($criteria as $a) {
-            foreach ($criteria as $b) {
-                if ($a->id === $b->id) {
-                    continue;
-                }
-
-                $value = round($a->weight / $b->weight, 4);
-
-                DssCriterionComparison::updateOrCreate(
-                    [
-                        'criterion_a_id' => $a->id,
-                        'criterion_b_id' => $b->id,
-                    ],
-                    ['value' => $value]
-                );
-            }
+            );
         }
     }
 }

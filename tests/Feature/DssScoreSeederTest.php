@@ -54,15 +54,15 @@ class DssScoreSeederTest extends TestCase
         $this->assertSame(1, DssRun::query()->where('name', 'Penilaian Pemasok Demo')->count());
     }
 
-    public function test_análisis_menghasilkan_ranking_vikor(): void
+    public function test_analisis_menghasilkan_ranking_saw(): void
     {
         $this->seed(DssSeeder::class);
         $this->seed(DssScoreSeeder::class);
 
         $analysis = app(DssAnalysisService::class)->analyze();
 
-        $this->assertCount(Supplier::query()->count(), $analysis['vikor']['scores']);
-        $this->assertNotEmpty($analysis['vikor']['ranking']);
-        $this->assertNotNull($analysis['vikor']['best_id']);
+        $this->assertCount(Supplier::query()->count(), $analysis['saw']['scores']);
+        $this->assertNotEmpty($analysis['saw']['ranking']);
+        $this->assertNotNull($analysis['saw']['best_id']);
     }
 }

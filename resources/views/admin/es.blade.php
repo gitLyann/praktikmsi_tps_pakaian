@@ -50,7 +50,7 @@
     <div class="row g-3 mb-3">
         <div class="col-12 col-md-4"><div class="card shadow-sm border-0"><div class="card-header bg-white fw-semibold">Metode Pembayaran (TPS)</div><div class="card-body"><div class="es-chart-state small text-muted" data-state="payment-methods">Memuat...</div><canvas id="chPayment" height="180"></canvas></div></div></div>
         <div class="col-12 col-md-4"><div class="card shadow-sm border-0"><div class="card-header bg-white fw-semibold">Status Transaksi</div><div class="card-body"><div class="es-chart-state small text-muted" data-state="order-status">Memuat...</div><canvas id="chOrderStatus" height="180"></canvas></div></div></div>
-        <div class="col-12 col-md-4"><div class="card shadow-sm border-0"><div class="card-header bg-white fw-semibold">Skor Q Ranking Supplier (DSS)</div><div class="card-body"><div class="es-chart-state small text-muted" data-state="supplier-ranking">Memuat...</div><canvas id="chSupplier" height="180"></canvas></div></div></div>
+        <div class="col-12 col-md-4"><div class="card shadow-sm border-0"><div class="card-header bg-white fw-semibold">Skor V Ranking Supplier (DSS SAW)</div><div class="card-body"><div class="es-chart-state small text-muted" data-state="supplier-ranking">Memuat...</div><canvas id="chSupplier" height="180"></canvas></div></div></div>
     </div>
     <div class="row g-3 mb-3">
         <div class="col-12"><div class="card shadow-sm border-0"><div class="card-header bg-white fw-semibold">Stok vs Reorder Point (OAS)</div><div class="card-body"><div class="es-chart-state small text-muted" data-state="stock-vs-reorder">Memuat...</div><canvas id="chStock" height="90"></canvas></div></div></div>
@@ -98,7 +98,7 @@
     document.querySelector('[data-kpi="top_product"]').textContent=d.top_product.name||'-'; document.querySelector('[data-kpi-sub="top_product"]').textContent=(d.top_product.sold||0)+' terjual';
     document.querySelector('[data-kpi="critical_stock"]').textContent=d.critical_stock.value;
     document.querySelector('[data-kpi="pending_restock"]').textContent=d.pending_restock.value;
-    document.querySelector('[data-kpi="best_supplier"]').textContent=d.best_supplier?.name||'-'; document.querySelector('[data-kpi-sub="best_supplier"]').textContent=d.best_supplier?('Q='+d.best_supplier.q):'';
+    document.querySelector('[data-kpi="best_supplier"]').textContent=d.best_supplier?.name||'-'; document.querySelector('[data-kpi-sub="best_supplier"]').textContent=d.best_supplier?('V='+d.best_supplier.q):'';
     document.getElementById('esPeriodLabel').textContent=d.period.label;
   }catch(e){ document.querySelectorAll('[data-kpi-wrap]').forEach(el=>el.textContent='-'); }}
   async function loadCharts(){

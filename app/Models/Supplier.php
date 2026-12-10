@@ -46,7 +46,7 @@ class Supplier extends Model
         return $this->belongsToMany(Product::class, 'product_suppliers');
     }
 
-    // Relasi ke skor penilaian VIKOR
+    // Relasi ke skor penilaian pemasok (DSS SAW)
     public function scores()
     {
         return $this->hasMany(DssSupplierScore::class);

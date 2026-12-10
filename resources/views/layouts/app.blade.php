@@ -131,21 +131,35 @@
                         <i class="bi bi-list"></i>
                     </button>                    @php
                         $routeName = $activeRoute ?? request()->route()?->getName() ?? '';
-                        $materiLabel = $topbarEyebrow ?? match (true) {
-                            $routeName === 'materi.peta' => 'Peta Materi Sistem',
-                            str_starts_with($routeName, 'staff.transaksi') => '1 Â· TPS â€” Pemrosesan Transaksi',
-                            str_starts_with($routeName, 'supplier.master') => '2 Â· OAS â€” Master Supplier',
-                            str_starts_with($routeName, 'staff.dss') || str_starts_with($routeName, 'dss.suppliers') => '4 Â· DSS â€” Penilaian Pemasok',
-                            str_starts_with($routeName, 'admin.dss') => '4 Â· DSS â€” Analisis DSS',
-                            str_starts_with($routeName, 'admin.es') => '5 Â· ES â€” Dukungan Eksekutif',
-                            str_starts_with($routeName, 'admin.eis') => '6 Â· EIS â€” Kinerja Staf',
-                            str_starts_with($routeName, 'staff.eis') => '6 Â· EIS â€” Kinerja Saya',
-                            str_starts_with($routeName, 'settings.') => 'Akun â€” Pengaturan',
-                            $routeName === 'staff.riwayat-stok' => '2 Â· OAS â€” Riwayat Stok',
-                            $routeName === 'staff.dashboard' => '2 Â· OAS â€” Operasional Staf',
-                            $routeName === 'admin.dashboard' => '2 Â· OAS / 3 Â· MIS',
-                            default => 'Sistem OAS & MIS',
-                        };
+                        $materiLabel = $topbarEyebrow ?? null;
+                        if ($materiLabel === null) {
+                            $materiLabel = 'SISTEM OAS & MIS';
+                            $materiItems = config('materi', []);
+                            foreach ($materiItems as $materi) {
+                                foreach (($materi['menu'] ?? []) as $menu) {
+                                    $menuRoute = $menu['route'] ?? null;
+                                    $adminRoute = $menu['admin_route'] ?? null;
+                                    if ($routeName !== '' && ($routeName === $menuRoute || $routeName === $adminRoute)) {
+                                        $materiLabel = $materi['nomor'].' · '.$materi['kode'];
+                                        break 2;
+                                    }
+                                }
+                            }
+                            if ($materiLabel === 'SISTEM OAS & MIS') {
+                                $materiLabel = match (true) {
+                                    $routeName === 'materi.peta' => 'Peta Materi Sistem',
+                                    str_starts_with($routeName, 'admin.kpi'),
+                                    str_starts_with($routeName, 'admin.es'),
+                                    str_starts_with($routeName, 'admin.eis') => '5 · EIS',
+                                    str_starts_with($routeName, 'staff.dss'),
+                                    str_starts_with($routeName, 'admin.dss') => '4 · DSS',
+                                    str_starts_with($routeName, 'supplier.master') => '2 · OAS',
+                                    str_starts_with($routeName, 'chatbot.') => '3 · MIS',
+                                    str_starts_with($routeName, 'staff.transaksi') => '1 · TPS',
+                                    default => 'SISTEM OAS & MIS',
+                                };
+                            }
+                        }
                     @endphp
                     <div class="min-w-0">
                         <div class="lm-topbar-eyebrow">{{ $materiLabel }}</div>

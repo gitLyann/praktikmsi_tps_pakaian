@@ -12,7 +12,7 @@ use Illuminate\View\View;
 /**
  * Halaman DSS untuk staff (kasir).
  *
- * Staff mengisi skor penilaian pemasok, melihat hasil ranking VIKOR, dan
+ * Staff mengisi skor penilaian pemasok, melihat hasil ranking SAW, dan
  * mengajukan restock untuk produk yang sudah berada di bawah reorder point.
  */
 class DssScoreController extends Controller
@@ -22,10 +22,7 @@ class DssScoreController extends Controller
     ) {}
 
     /**
-     * Data penilaian: kriteria (beserta bobot AHP), pemasok, dan skor yang sudah tersimpan.
-     *
-     * Halaman ini juga menampilkan rekomendasi restock (read-only) dan ranking
-     * VIKOR supaya staff punya konteks sebelum menilai pemasok.
+     * Data penilaian: kriteria (beserta bobot), pemasok, dan skor yang sudah tersimpan.
      */
     public function index(Request $request): JsonResponse|View
     {
@@ -35,7 +32,7 @@ class DssScoreController extends Controller
 
         $analysis = $this->analysis->analyze();
         $restock = $analysis['restock'];
-        $vikor = $analysis['vikor'];
+        $saw = $analysis['saw'];
 
         $restockProductIds = collect($restock['items'])->pluck('product_id')->all();
 
@@ -56,7 +53,7 @@ class DssScoreController extends Controller
                     'status' => $run->status,
                 ],
                 'restock' => $restock,
-                'vikor' => $vikor,
+                'saw' => $saw,
                 'restock_requests' => $restockRequests,
             ]);
         }
@@ -70,7 +67,7 @@ class DssScoreController extends Controller
             'suppliers' => $suppliers,
             'run' => $run,
             'restock' => $restock,
-            'vikor' => $vikor,
+            'saw' => $saw,
             'restockRequests' => $restockRequests,
         ]);
     }
@@ -87,7 +84,6 @@ class DssScoreController extends Controller
             'scores.*.score' => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        // Skor yang dikosongkan pada form tidak ikut disimpan.
         $scores = array_values(array_filter(
             $validated['scores'],
             fn (array $score): bool => $score['score'] !== null

@@ -40,7 +40,7 @@ class DssScoreControllerTest extends TestCase
         ]);
 
         $this->assertDatabaseHas('dss_runs', [
-            'type' => 'vikor',
+            'type' => 'saw',
             'status' => 'draft',
         ]);
     }

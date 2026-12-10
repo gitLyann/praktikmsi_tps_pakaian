@@ -206,12 +206,12 @@ class EsService
     public function supplierRanking(): array
     {
         $run = $this->latestSupplierRun();
-        $scores = $this->extractVikorScores($run);
+        $scores = $this->extractSupplierScores($run);
         if (! $scores) {
-            return $this->chart([], [['label' => 'Skor Q', 'data' => []]], ['empty' => true, 'message' => 'Belum ada analisis DSS.']);
+            return $this->chart([], [['label' => 'Skor V (SAW)', 'data' => []]], ['empty' => true, 'message' => 'Belum ada analisis DSS.']);
         }
 
-        return $this->chart(array_column($scores, 'label'), [['label' => 'Skor Q (VIKOR)', 'data' => array_column($scores, 'q')]], ['run_id' => $run?->id, 'created_at' => $run?->created_at?->toDateTimeString(), 'rank' => array_column($scores, 'rank')]);
+        return $this->chart(array_column($scores, 'label'), [['label' => 'Skor V (SAW)', 'data' => array_column($scores, 'score')]], ['run_id' => $run?->id, 'created_at' => $run?->created_at?->toDateTimeString(), 'rank' => array_column($scores, 'rank')]);
     }
 
     public function alerts(array $range): array
@@ -357,33 +357,42 @@ class EsService
     private function latestSupplierRun(): ?DssRun
     {
         if (! array_key_exists('latest_run', $this->cache)) {
-            $this->cache['latest_run'] = DssRun::query()->where('type', 'vikor')->where('status', 'completed')->latest()->first()
+            $this->cache['latest_run'] = DssRun::query()
+                // Kompatibilitas riwayat lama: run DSS sebelum Tahap 2 tersimpan sebagai 'vikor'.
+                ->whereIn('type', ['saw', 'vikor'])
+                ->where('status', 'completed')
+                ->latest()
+                ->first()
                 ?? DssRun::query()->latest()->first();
         }
 
         return $this->cache['latest_run'];
     }
 
-    /** @return array<int,array{label:string,q:float,rank:int}> */
-    private function extractVikorScores(?DssRun $run): array
+    /** @return array<int,array{label:string,score:float,rank:int}> */
+    private function extractSupplierScores(?DssRun $run): array
     {
-        $payload = $run?->payload;
-        $rows = data_get($payload, 'vikor.scores', []);
+        $payload = $run?->payload ?? [];
+        // Sumber utama: run SAW (Tahap 2). Kompatibilitas riwayat lama: run 'vikor' (pra-Tahap 2) tetap bisa dibaca.
+        $rows = data_get($payload, 'saw.scores', data_get($payload, 'vikor.scores', []));
         if (! is_array($rows) || $rows === []) {
             return [];
         }
+        $isSaw = data_get($payload, 'saw') !== null;
         $out = [];
         foreach ($rows as $row) {
             if (! is_array($row)) {
                 continue;
             }
+            $score = $row['score'] ?? $row['Q'] ?? $row['q'] ?? 0;
             $out[] = [
                 'label' => (string) ($row['supplier_name'] ?? ('Supplier #'.($row['supplier_id'] ?? '?'))),
-                'q' => round((float) ($row['Q'] ?? $row['q'] ?? 0), 6),
+                'score' => round((float) $score, 6),
                 'rank' => (int) ($row['rank'] ?? 0),
             ];
         }
-        usort($out, fn ($a, $b) => $a['rank'] <=> $b['rank']);
+        // SAW: skor V lebih besar = lebih baik; VIKOR lama: Q lebih kecil = lebih baik.
+        usort($out, fn ($a, $b) => $isSaw ? ($b['score'] <=> $a['score']) : ($a['rank'] <=> $b['rank']));
 
         return $out;
     }
@@ -391,21 +400,29 @@ class EsService
     private function bestSupplierFromLatestRun(): ?array
     {
         $run = $this->latestSupplierRun();
-        $scores = $this->extractVikorScores($run);
+        $scores = $this->extractSupplierScores($run);
         $best = $scores[0] ?? null;
 
-        return $best ? ['name' => $best['label'], 'q' => $best['q'], 'run_id' => $run?->id] : null;
+        // TODO Tahap 4: sumber ranking utama EIS akan diganti ke hasil run EIS (bukan ringkasan DSS).
+        return $best ? ['name' => $best['label'], 'q' => $best['score'], 'run_id' => $run?->id] : null;
     }
 
     private function supplierRankChangeAlert(): ?array
     {
-        $runs = DssRun::query()->where('type', 'vikor')->where('status', 'completed')->latest()->limit(2)->get();
+        $runs = DssRun::query()
+            // Kompatibilitas riwayat lama: run DSS sebelum Tahap 2 tersimpan sebagai 'vikor'.
+            ->whereIn('type', ['saw', 'vikor'])
+            ->where('status', 'completed')
+            ->latest()
+            ->limit(2)
+            ->get();
         if ($runs->count() < 2) {
             return null;
         }
-        $a = $this->extractVikorScores($runs[0])[0]['label'] ?? null;
-        $b = $this->extractVikorScores($runs[1])[0]['label'] ?? null;
+        $a = $this->extractSupplierScores($runs[0])[0]['label'] ?? null;
+        $b = $this->extractSupplierScores($runs[1])[0]['label'] ?? null;
         if ($a && $b && $a !== $b) {
+            // TODO Tahap 4: peringatan perubahan peringkat dipindahkan ke sumber EIS saat ranking EIS aktif.
             return ['level' => 'info', 'title' => 'Peringkat supplier berubah', 'message' => "Supplier terbaik berubah dari {$b} ke {$a} (dua analisis DSS terakhir).", 'source' => 'DSS'];
         }
 

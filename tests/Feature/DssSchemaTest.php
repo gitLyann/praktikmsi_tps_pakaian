@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\DssCriterion;
-use App\Models\DssCriterionComparison;
 use App\Models\DssRestockRecommendation;
 use App\Models\DssRun;
 use App\Models\DssSupplierScore;
@@ -13,6 +12,7 @@ use App\Models\RestockRequest;
 use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class DssSchemaTest extends TestCase
@@ -45,22 +45,15 @@ class DssSchemaTest extends TestCase
         $this->assertSame(9, (int) $supplier->lead_time_days);
     }
 
-    public function test_kriteria_dan_matriks_perbandingan_bisa_disimpan(): void
+    public function test_kriteria_bobot_dan_tipe_bisa_disimpan(): void
     {
         $harga = DssCriterion::factory()->cost()->create(['code' => 'harga', 'weight' => 0.6]);
         $mutu = DssCriterion::factory()->benefit()->create(['code' => 'mutu', 'weight' => 0.4]);
 
-        $comparison = DssCriterionComparison::create([
-            'criterion_a_id' => $harga->id,
-            'criterion_b_id' => $mutu->id,
-            'value' => 1.5,
-        ]);
-
-        $this->assertSame($harga->id, $comparison->criterionA->id);
-        $this->assertSame($mutu->id, $comparison->criterionB->id);
         $this->assertFalse($harga->isBenefit());
         $this->assertTrue($mutu->isBenefit());
-        $this->assertSame(0.6, $harga->fresh()->weight);
+        $this->assertEqualsWithDelta(0.6, (float) $harga->fresh()->weight, 0.0001);
+        $this->assertEqualsWithDelta(0.4, (float) $mutu->fresh()->weight, 0.0001);
     }
 
     public function test_run_analisis_skor_dan_rekomendasi_tersimpan(): void
@@ -71,8 +64,8 @@ class DssSchemaTest extends TestCase
         $product = Product::factory()->create(['stock' => 3]);
 
         $run = DssRun::create([
-            'name' => 'Analisis VIKOR Q3',
-            'type' => 'vikor',
+            'name' => 'Analisis SAW Q3',
+            'type' => 'saw',
             'status' => 'completed',
             'created_by' => $admin->id,
             'criteria_count' => 1,
@@ -81,7 +74,7 @@ class DssSchemaTest extends TestCase
             'cr' => 0,
             'ri' => 0,
             'is_consistent' => true,
-            'payload' => ['ranking' => [['supplier' => $supplier->name, 'q' => 0.12]]],
+            'payload' => ['ranking' => [['supplier' => $supplier->name, 'score' => 0.88]]],
         ]);
 
         $score = DssSupplierScore::create([
@@ -111,7 +104,7 @@ class DssSchemaTest extends TestCase
         $this->assertSame($supplier->id, $score->supplier->id);
         $this->assertSame($criterion->id, $score->criterion->id);
         $this->assertTrue($recommendation->needsRestock());
-        $this->assertSame('VIKOR', $run->typeLabel());
+        $this->assertSame('SAW', $run->typeLabel());
         $this->assertIsArray($run->fresh()->payload);
         $this->assertSame($supplier->name, $run->fresh()->payload['ranking'][0]['supplier']);
     }
@@ -121,7 +114,7 @@ class DssSchemaTest extends TestCase
         $supplier = Supplier::factory()->create();
         $run = DssRun::create(['name' => 'Run uji', 'type' => 'restock']);
         $product = Product::factory()->create();
-        $employeeId = \DB::table('employees')->insertGetId([
+        $employeeId = DB::table('employees')->insertGetId([
             'user_id' => null,
             'name' => 'Staff Uji',
             'position' => 'Gudang',

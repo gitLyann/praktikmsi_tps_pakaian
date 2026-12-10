@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Rekomendasi restock berbasis DSS.
+ * Rekomendasi restock berbasis DSS (SAW).
  *
  * Perhitungan memakai data penjualan nyata:
  * - Rata-rata penjualan harian = total pcs terjual (hanya transaksi `completed`)
@@ -34,17 +34,12 @@ class RestockRecommendationService
     /** Lead time fallback bila produk belum punya pemasok. */
     public const DEFAULT_LEAD_TIME_DAYS = 7;
 
-    public function __construct(
-        private readonly AhpService $ahpService,
-        private readonly VikorService $vikorService
-    ) {}
-
     /**
      * Menghitung rekomendasi restock untuk setiap produk.
      *
      * @param  Collection<int, Product>|null  $products  Null = semua produk.
      * @param  int  $days  Periode analisis (hari).
-     * @param  array<int, int>|null  $supplierRanking  [id_pemasok] = peringkat VIKOR (1 = terbaik).
+     * @param  array<int, int>|null  $supplierRanking  [id_pemasok] = peringkat SAW (1 = terbaik).
      * @return array{generated_at: string, days: int, items: Collection<int, array>, summary: array}
      */
     public function analyze(
@@ -191,11 +186,11 @@ class RestockRecommendationService
     /**
      * Memilih penawaran pemasok terbaik untuk sebuah produk.
      *
-     * Prioritas: 1) pemasok dengan peringkat VIKOR terbaik di antara pemasok
+     * Prioritas: 1) pemasok dengan peringkat SAW terbaik di antara pemasok
      * produk tersebut (pemasok yang tidak punya peringkat ditempatkan terakhir),
      * 2) pemasok pilihan (is_preferred), 3) penawaran pertama.
      *
-     * @param  array<int, int>|null  $supplierRanking  [id_pemasok] = peringkat VIKOR (1 = terbaik)
+     * @param  array<int, int>|null  $supplierRanking  [id_pemasok] = peringkat SAW (1 = terbaik)
      * @return array{supplier: ?Supplier, offer: ?ProductSupplier, price: ?float, lead_time_days: ?int, min_order_qty: ?int}
      */
     private function pickSupplierOffer(Product $product, ?array $supplierRanking): array

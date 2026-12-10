@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
  * Skor penilaian satu pemasok terhadap satu kriteria pada satu run analisis.
  *
  * `score` menyimpan nilai mentah kriteria (mis. harga beli, lead time, rating).
- * Arah benefit/cost mengikuti `DssCriterion::type` saat perhitungan VIKOR.
+ * Arah benefit/cost mengikuti `DssCriterion::type` saat perhitungan SAW.
  */
 class DssSupplierScore extends Model
 {

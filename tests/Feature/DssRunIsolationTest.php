@@ -22,7 +22,7 @@ class DssRunIsolationTest extends TestCase
 
         $runLama = DssRun::create([
             'name' => 'Penilaian Lama',
-            'type' => 'vikor',
+            'type' => 'saw',
             'status' => 'draft',
             'criteria_count' => 1,
             'created_at' => now()->subDay(),
@@ -31,7 +31,7 @@ class DssRunIsolationTest extends TestCase
 
         $runBaru = DssRun::create([
             'name' => 'Penilaian Baru',
-            'type' => 'vikor',
+            'type' => 'saw',
             'status' => 'draft',
             'criteria_count' => 1,
         ]);
@@ -43,8 +43,8 @@ class DssRunIsolationTest extends TestCase
 
         $analysis = app(DssAnalysisService::class)->analyze();
 
-        $this->assertSame($baru->id, $analysis['vikor']['best_id']);
-        $this->assertSame($baru->id, $analysis['vikor']['ranking'][0]);
+        $this->assertSame($baru->id, $analysis['saw']['best_id']);
+        $this->assertSame($baru->id, $analysis['saw']['ranking'][0]);
 
         $suppliers = app(DssAnalysisService::class)->suppliersWithScores();
         $baruRow = collect($suppliers)->firstWhere('supplier_id', $baru->id);

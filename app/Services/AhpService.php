@@ -161,7 +161,7 @@ class AhpService
      * Menjalankan analisis AHP untuk sekumpulan kriteria.
      *
      * @param  Collection<int, DssCriterion>  $criteria
-     * @param  Collection<int, DssCriterionComparison>|null  $comparisons
+     * @param  Collection<int, mixed>|null  $comparisons
      * @return array{matrix: array, normalized: array, weights: array<int, float>, criteria_weights: array<int, float>, lambda_max: float, ci: float, ri: float, cr: float, is_consistent: bool, criteria_count: int}
      */
     public function analyze(Collection $criteria, ?Collection $comparisons = null): array
@@ -169,10 +169,13 @@ class AhpService
         $criteria = $criteria->sortBy('sort_order')->values();
 
         if ($comparisons === null) {
-            $comparisons = DssCriterionComparison::query()
-                ->whereIn('criterion_a_id', $criteria->pluck('id'))
-                ->whereIn('criterion_b_id', $criteria->pluck('id'))
-                ->get();
+            $comparisons = collect();
+            if (class_exists(DssCriterionComparison::class)) {
+                $comparisons = DssCriterionComparison::query()
+                    ->whereIn('criterion_a_id', $criteria->pluck('id'))
+                    ->whereIn('criterion_b_id', $criteria->pluck('id'))
+                    ->get();
+            }
         }
 
         $matrix = $this->buildMatrix($criteria, $comparisons);

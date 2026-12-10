@@ -63,8 +63,10 @@ class DssRun extends Model
     public function typeLabel(): string
     {
         return match ($this->type) {
-            'ahp' => 'AHP',
-            'vikor' => 'VIKOR',
+            'saw' => 'SAW',
+            // Kompatibilitas riwayat lama: run pra-Tahap 2 tersimpan sebagai 'ahp'/'vikor'.
+            'ahp' => 'AHP (riwayat lama)',
+            'vikor' => 'VIKOR (riwayat lama)',
             'restock' => 'Rekomendasi Restock',
             default => strtoupper((string) $this->type),
         };

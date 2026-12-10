@@ -6,28 +6,14 @@ use App\Models\DssCriterion;
 use App\Models\DssRun;
 use App\Models\DssSupplierScore;
 use App\Models\Supplier;
-use App\Services\AhpService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 
 /**
- * Seeder skor penilaian pemasok untuk demo analisis VIKOR.
- *
- * Tanpa skor, tabel `dss_supplier_scores` kosong sehingga ranking VIKOR di
- * halaman Analisis DSS tidak menampilkan apa pun. Seeder ini mengisi skor
- * nilai mentah tiap pemasok pada setiap kriteria:
- * - `harga`     -> rata-rata harga beli di penawaran pemasok (cost)
- * - `lead_time` -> lead time pengiriman pemasok (cost)
- * - `moq`       -> minimum order quantity pemasok (cost)
- * - `kualitas`, `reputasi`, `layanan` -> turunan rating pemasok (benefit)
- *
- * Jalankan dengan:
- *   php artisan db:seed --class=DssScoreSeeder
- *
- * Idempoten: skor ditulis ulang pada run penilaian yang sama.
+ * Seeder skor penilaian pemasok untuk demo analisis SAW.
  */
 class DssScoreSeeder extends Seeder
 {
-    /** Nama run penilaian yang dipakai data demo. */
     private const RUN_NAME = 'Penilaian Pemasok Demo';
 
     public function run(): void
@@ -42,15 +28,14 @@ class DssScoreSeeder extends Seeder
         }
 
         $run = DssRun::updateOrCreate(
-            ['name' => self::RUN_NAME, 'type' => 'vikor'],
+            ['name' => self::RUN_NAME, 'type' => 'saw'],
             [
                 'status' => 'draft',
                 'criteria_count' => $criteria->count(),
             ]
         );
 
-        $weights = app(AhpService::class)->analyze($criteria)['criteria_weights'];
-
+        $weights = $this->normalizedWeights($criteria);
         $saved = 0;
 
         foreach ($suppliers as $supplier) {
@@ -77,6 +62,34 @@ class DssScoreSeeder extends Seeder
     }
 
     /**
+     * @param  Collection<int, DssCriterion>  $criteria
+     * @return array<int, float>
+     */
+    private function normalizedWeights($criteria): array
+    {
+        $weights = [];
+        foreach ($criteria as $criterion) {
+            $weights[$criterion->id] = $criterion->weight !== null ? (float) $criterion->weight : 0.0;
+        }
+
+        $total = array_sum($weights);
+        if ($total <= 0.0) {
+            $equal = $criteria->count() > 0 ? 1.0 / $criteria->count() : 0.0;
+            foreach ($criteria as $criterion) {
+                $weights[$criterion->id] = $equal;
+            }
+
+            return $weights;
+        }
+
+        foreach ($weights as $id => $weight) {
+            $weights[$id] = $weight / $total;
+        }
+
+        return $weights;
+    }
+
+    /**
      * Nilai mentah tiap kriteria untuk satu pemasok.
      *
      * @return array<string, float>
@@ -86,7 +99,6 @@ class DssScoreSeeder extends Seeder
         $prices = $supplier->productSuppliers->pluck('price')->filter(fn ($price): bool => $price > 0);
         $averagePrice = $prices->isEmpty() ? 100000.0 : (float) $prices->avg();
 
-        // Rating 0-5 dinormalisasi ke skala 0-100 untuk kriteria benefit.
         $rating = ((float) $supplier->rating / 5) * 100;
 
         return [
