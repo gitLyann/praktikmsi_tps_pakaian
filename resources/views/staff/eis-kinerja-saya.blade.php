@@ -9,7 +9,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
         <h3 class="mb-1"><i class="bi bi-person-lines-fill me-2"></i>Kinerja Saya</h3>
-        <p class="text-muted mb-0 small">Data kinerja periode {{ $period }}. Hanya aktivitas akun Anda yang ditampilkan.</p>
+        <p class="text-muted mb-0 small">Data kinerja periode {{ $period }}. Hanya aktivitas akun Anda yang ditampilkan. Peringkat dihitung dengan metode <strong>SAW</strong> (skor V).</p>
         <p class="text-muted mb-0 small">Data terakhir disinkronkan: <strong>{{ !empty($last_synced_at) ? \Carbon\Carbon::parse($last_synced_at)->format('d/m/Y H:i') : 'belum pernah' }}</strong></p>
     </div>
     <form method="GET" action="{{ route('staff.eis.index') }}" class="d-flex gap-2 align-items-center">
@@ -34,7 +34,7 @@
     <x-ui.stat-card label="Omzet Saya" :value="'Rp '.number_format((float) ($snapshot?->total_sales ?? 0), 0, ',', '.')" icon="bi bi-cash-stack" tone="primary" />
     <x-ui.stat-card label="Transaksi" :value="$snapshot?->transactions_count ?? 0" icon="bi bi-receipt" tone="success" />
     <x-ui.stat-card label="Capaian Target" :value="number_format((float) ($snapshot?->target_achievement ?? 0), 2).'%'" :note="$target ? 'Target Rp '.number_format((float) $target->sales_target, 0, ',', '.') : 'Target belum ditetapkan'" icon="bi bi-bullseye" tone="warning" />
-    <x-ui.stat-card label="Peringkat" :value="$snapshot?->rank ?? '-'" :note="$snapshot?->performance_score !== null ? 'Skor Q '.number_format((float) $snapshot->performance_score, 4) : null" icon="bi bi-trophy" tone="danger" />
+    <x-ui.stat-card label="Peringkat" :value="$snapshot?->rank ?? '-'" :note="$snapshot?->performance_score !== null ? 'Skor V (SAW) '.number_format((float) $snapshot->performance_score, 4) : null" icon="bi bi-trophy" tone="danger" />
 </div>
 
 <div class="row g-3 mb-3">

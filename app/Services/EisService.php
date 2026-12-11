@@ -24,8 +24,7 @@ use Illuminate\Validation\ValidationException;
 class EisService
 {
     public function __construct(
-        private readonly AhpService $ahp,
-        private readonly VikorService $vikor,
+        private readonly SawService $saw,
         private readonly EisActivityLogger $logger,
     ) {}
 
@@ -290,47 +289,71 @@ class EisService
     }
 
     /**
-     * @return array<string, mixed>
+     * Data kriteria + bobot SAW untuk form admin.
+     *
+     * @return array{criteria: Collection<int, EisCriterion>, total_percent: float}
      */
-    public function criteriaWithAhp(): array
+    public function criteriaForForm(): array
     {
-        $criteria = EisCriterion::query()->orderBy('id')->get();
-        $matrix = $this->ahpMatrixFromCriteria($criteria);
+        $criteria = $this->configuredCriteria();
+        $total = round($criteria->sum(fn (EisCriterion $c) => (float) $c->weight) * 100, 2);
 
         return [
             'criteria' => $criteria,
-            'matrix' => $matrix,
-            'ahp' => $criteria->isEmpty()
-                ? $this->ahp->calculate([])
-                : $this->ahp->calculate($matrix),
+            'total_percent' => $total,
         ];
     }
 
     /**
-     * @param  array<int, array<int, float|int>>  $matrix
-     * @return array<string, mixed>
+     * Simpan bobot kriteria EIS (persen, total 100%).
+     *
+     * @param  array<int, array{criterion_id:int, weight_percent:float|int|string, type?:string}>  $rows
+     * @return array{saved:int,total_percent:float}
      */
-    public function saveWeights(array $matrix): array
+    public function saveWeights(array $rows): array
     {
-        $criteria = EisCriterion::query()->orderBy('id')->get();
+        $criteria = $this->configuredCriteria();
+        $ids = $criteria->pluck('id')->all();
 
-        try {
-            $result = $this->ahp->calculate($matrix);
-        } catch (\InvalidArgumentException $exception) {
-            throw ValidationException::withMessages(['matrix' => $exception->getMessage()]);
+        $byId = [];
+        foreach ($rows as $row) {
+            $id = (int) ($row['criterion_id'] ?? 0);
+            if (in_array($id, $ids, true)) {
+                $byId[$id] = $row;
+            }
         }
 
-        if (count($matrix) !== $criteria->count() || $result['cr'] >= AhpService::CONSISTENCY_THRESHOLD) {
+        if (count($byId) !== $criteria->count()) {
             throw ValidationException::withMessages([
-                'matrix' => 'Matriks tidak konsisten. CR harus kurang dari 0,1.',
+                'weights' => 'Bobot untuk semua kriteria wajib diisi.',
             ]);
         }
 
-        foreach ($criteria as $index => $criterion) {
-            $criterion->forceFill(['weight' => round((float) $result['weights'][$index], 4)])->save();
+        $total = 0.0;
+        foreach ($criteria as $criterion) {
+            $total += (float) ($byId[$criterion->id]['weight_percent'] ?? 0.0);
         }
 
-        return $result;
+        if (abs($total - 100.0) > 0.01) {
+            throw ValidationException::withMessages([
+                'weights' => 'Total bobot harus 100%. Saat ini '.$this->formatPercent($total).'%.',
+            ]);
+        }
+
+        DB::connection('eis')->transaction(function () use ($criteria, $byId): void {
+            foreach ($criteria as $criterion) {
+                $row = $byId[$criterion->id] ?? [];
+                $percent = (float) ($row['weight_percent'] ?? 0.0);
+                $type = ($row['type'] ?? $criterion->type) === 'cost' ? 'cost' : 'benefit';
+
+                $criterion->forceFill([
+                    'weight' => round($percent / 100, 6),
+                    'type' => $type,
+                ])->save();
+            }
+        });
+
+        return ['saved' => $criteria->count(), 'total_percent' => round($total, 2)];
     }
 
     public function lastSyncedAt(): ?Carbon
@@ -588,7 +611,7 @@ class EisService
         $this->syncStaffDimension();
         $staffList = $this->activeStaff();
         $employees = $this->sourceEmployees()->keyBy('id');
-        $criteria = EisCriterion::query()->orderBy('id')->get();
+        $criteria = $this->configuredCriteria();
         $metricsById = [];
         $scoresById = [];
 
@@ -597,34 +620,9 @@ class EisService
             $metricsById[$staff->id] = $this->metricsForStaff($staff, $employee, $period);
         }
 
-        if ($criteria->isNotEmpty() && $staffList->isNotEmpty()) {
-            $decisionMatrix = [];
-            $weights = [];
-            $types = [];
-
-            foreach ($criteria as $criterion) {
-                $key = (int) $criterion->id;
-                $default = config('eis.criteria.'.$criterion->code, []);
-                $metric = $default['metric'] ?? 'total_sales';
-
-                foreach ($staffList as $staff) {
-                    $decisionMatrix[$staff->id][$key] = (float) ($metricsById[$staff->id][$metric] ?? 0);
-                }
-
-                $weights[$key] = (float) $criterion->weight;
-                $types[$key] = $criterion->type;
-            }
-
-            $vikor = $this->vikor->calculate(
-                $decisionMatrix,
-                $weights,
-                $types,
-                (float) config('eis.vikor.v', 0.5)
-            );
-
-            foreach ($vikor['scores'] as $alternativeId => $row) {
-                $scoresById[$alternativeId] = $row;
-            }
+        $saw = $this->buildSawResult($staffList, $criteria, $metricsById);
+        foreach ($saw['scores'] as $alternativeId => $row) {
+            $scoresById[$alternativeId] = $row;
         }
 
         foreach ($staffList as $staff) {
@@ -632,6 +630,78 @@ class EisService
         }
 
         return $this->staffRanking($period);
+    }
+
+    /**
+     * Detail langkah SAW untuk periode (untuk tampilan admin, mirip DSS).
+     *
+     * @return array<string, mixed>
+     */
+    public function sawDetails(string $period): array
+    {
+        $period = $this->normalizePeriod($period);
+        $staffList = $this->activeStaff();
+        $employees = $this->sourceEmployees()->keyBy('id');
+        $criteria = $this->configuredCriteria();
+        $metricsById = [];
+
+        foreach ($staffList as $staff) {
+            $employee = $employees->get($staff->id);
+            $metricsById[$staff->id] = $this->metricsForStaff($staff, $employee, $period);
+        }
+
+        $saw = $this->buildSawResult($staffList, $criteria, $metricsById);
+
+        $rows = [];
+        foreach ($staffList as $staff) {
+            $id = (int) $staff->id;
+            $score = $saw['scores'][$id] ?? null;
+            $rows[] = [
+                'employee_id' => $id,
+                'name' => $staff->name,
+                'position' => $staff->jabatan,
+                'score' => $score['score'] ?? null,
+                'rank' => $score['rank'] ?? null,
+                'matrix' => $saw['matrix'][$id] ?? [],
+                'normalized' => $saw['normalized'][$id] ?? [],
+                'weighted' => $saw['weighted'][$id] ?? [],
+            ];
+        }
+
+        usort($rows, function (array $a, array $b): int {
+            if ($a['rank'] === null && $b['rank'] === null) {
+                return strcmp($a['name'], $b['name']);
+            }
+            if ($a['rank'] === null) {
+                return 1;
+            }
+            if ($b['rank'] === null) {
+                return -1;
+            }
+
+            return $a['rank'] <=> $b['rank'];
+        });
+
+        $criteriaRows = [];
+        foreach ($criteria as $criterion) {
+            $key = (int) $criterion->id;
+            $criteriaRows[] = [
+                'id' => $key,
+                'code' => $criterion->code,
+                'name' => $criterion->name,
+                'type' => $criterion->type,
+                'weight' => (float) ($saw['weights'][$key] ?? (float) $criterion->weight),
+                'weight_percent' => round(((float) ($saw['weights'][$key] ?? (float) $criterion->weight)) * 100, 2),
+            ];
+        }
+
+        return [
+            'period' => $period,
+            'criteria' => $criteriaRows,
+            'rows' => $rows,
+            'total_percent' => round(array_sum(array_column($criteriaRows, 'weight_percent')), 2),
+            'has_data' => $staffList->isNotEmpty() && $criteria->isNotEmpty(),
+        ];
     }
 
     /**
@@ -667,7 +737,7 @@ class EisService
                 'evaluations_count' => $metrics['evaluations_count'],
                 'avg_response_hours' => $metrics['avg_response_hours'],
                 'target_achievement' => $metrics['target_achievement'],
-                'performance_score' => $scoreRow === null ? null : (float) $scoreRow['Q'],
+                'performance_score' => $scoreRow === null ? null : (float) $scoreRow['score'],
                 'rank' => $scoreRow === null ? null : (int) $scoreRow['rank'],
                 'status' => $metrics['status'],
             ]
@@ -894,26 +964,81 @@ class EisService
     }
 
     /**
-     * @param  Collection<int, EisCriterion>  $criteria
-     * @return array<int, array<int, float>>
+     * Kriteria EIS terkonfigurasi (urut id). Jika DB kosong, seed dari config default.
+     *
+     * @return Collection<int, EisCriterion>
      */
-    private function ahpMatrixFromCriteria(Collection $criteria): array
+    private function configuredCriteria(): Collection
     {
+        $criteria = EisCriterion::query()->orderBy('id')->get();
+
         if ($criteria->isEmpty()) {
-            return [];
-        }
-
-        $weights = $criteria->map(fn (EisCriterion $item) => max((float) $item->weight, 0.0001))->all();
-        $matrix = [];
-
-        foreach ($weights as $row => $rowWeight) {
-            foreach ($weights as $column => $columnWeight) {
-                $matrix[$row][$column] = $row === $column
-                    ? 1.0
-                    : round($rowWeight / $columnWeight, 4);
+            $defaults = config('eis.criteria', []);
+            foreach ($defaults as $code => $definition) {
+                EisCriterion::query()->firstOrCreate(
+                    ['code' => $definition['code'] ?? $code],
+                    [
+                        'name' => $definition['name'] ?? $code,
+                        'type' => ($definition['type'] ?? 'benefit') === 'cost' ? 'cost' : 'benefit',
+                        'weight' => (float) ($definition['weight'] ?? 0),
+                    ]
+                );
             }
+            $criteria = EisCriterion::query()->orderBy('id')->get();
         }
 
-        return $matrix;
+        $sum = (float) $criteria->sum('weight');
+
+        // Normalisasi defensif bila total bukan 1 (data lama/parsial). Tidak mengubah bila kosong.
+        if ($criteria->isNotEmpty() && abs($sum - 1.0) > 0.0001 && $sum > 0) {
+            foreach ($criteria as $criterion) {
+                $criterion->forceFill(['weight' => round(((float) $criterion->weight) / $sum, 6)])->save();
+            }
+            $criteria = EisCriterion::query()->orderBy('id')->get();
+        }
+
+        return $criteria;
+    }
+
+    /**
+     * Bangun hasil SAW EIS dari metrik staf.
+     *
+     * @param  Collection<int, DimStaff>  $staffList
+     * @param  Collection<int, EisCriterion>  $criteria
+     * @param  array<int, array<string, mixed>>  $metricsById
+     * @return array{matrix:array,normalized:array,weights:array,weighted:array,scores:array,ranking:array}
+     */
+    public function buildSawResult(Collection $staffList, Collection $criteria, array $metricsById): array
+    {
+        if ($criteria->isEmpty() || $staffList->isEmpty()) {
+            return ['matrix' => [], 'normalized' => [], 'weights' => [], 'weighted' => [], 'scores' => [], 'ranking' => []];
+        }
+
+        $decisionMatrix = [];
+        $weights = [];
+        $types = [];
+
+        foreach ($criteria as $criterion) {
+            $key = (int) $criterion->id;
+            $default = config('eis.criteria.'.$criterion->code, []);
+            $metric = $default['metric'] ?? 'total_sales';
+
+            foreach ($staffList as $staff) {
+                $decisionMatrix[$staff->id][$key] = (float) ($metricsById[$staff->id][$metric] ?? 0);
+            }
+
+            $weights[$key] = (float) $criterion->weight;
+            $types[$key] = $criterion->type === 'cost' ? 'cost' : 'benefit';
+        }
+
+        return $this->saw->calculate($decisionMatrix, $weights, $types);
+    }
+
+    private function formatPercent(float $value): string
+    {
+        $formatted = number_format($value, 2, '.', '');
+        $formatted = rtrim(rtrim($formatted, '0'), '.');
+
+        return $formatted === '' ? '0' : $formatted;
     }
 }

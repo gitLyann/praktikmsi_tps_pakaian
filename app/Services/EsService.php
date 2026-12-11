@@ -403,7 +403,8 @@ class EsService
         $scores = $this->extractSupplierScores($run);
         $best = $scores[0] ?? null;
 
-        // TODO Tahap 4: sumber ranking utama EIS akan diganti ke hasil run EIS (bukan ringkasan DSS).
+        // Sumber ranking pemasok: run SAW DSS (skor V, makin besar makin baik).
+        // Kompatibilitas riwayat lama: extractSupplierScores() masih bisa membaca payload run 'vikor' (pra-Tahap 2) bila belum ada run SAW.
         return $best ? ['name' => $best['label'], 'q' => $best['score'], 'run_id' => $run?->id] : null;
     }
 
@@ -422,7 +423,7 @@ class EsService
         $a = $this->extractSupplierScores($runs[0])[0]['label'] ?? null;
         $b = $this->extractSupplierScores($runs[1])[0]['label'] ?? null;
         if ($a && $b && $a !== $b) {
-            // TODO Tahap 4: peringatan perubahan peringkat dipindahkan ke sumber EIS saat ranking EIS aktif.
+            // Sumber ranking pemasok: run SAW DSS (V). Kompatibilitas riwayat lama: tetap bisa membandingkan dua run 'vikor' lama.
             return ['level' => 'info', 'title' => 'Peringkat supplier berubah', 'message' => "Supplier terbaik berubah dari {$b} ke {$a} (dua analisis DSS terakhir).", 'source' => 'DSS'];
         }
 

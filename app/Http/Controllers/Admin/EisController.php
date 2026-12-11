@@ -33,7 +33,8 @@ class EisController extends Controller
             'trend' => $this->eis->trendBySales($period),
             'activityMix' => $this->eis->activityMix($period),
             'exceptions' => $this->eis->exceptions($period),
-            'criteria' => $this->eis->criteriaWithAhp(),
+            'criteria' => $this->eis->criteriaForForm(),
+            'sawDetails' => $this->eis->sawDetails($period),
             'lastSyncedAt' => $this->eis->lastSyncedAt(),
             'hasEisData' => $this->eis->hasEisData(),
         ]);
@@ -62,7 +63,8 @@ class EisController extends Controller
             'trend' => $this->eis->trendBySales($period),
             'activity-mix' => $this->eis->activityMix($period),
             'exceptions' => ['rows' => $this->eis->exceptions($period)],
-            'criteria' => $this->eis->criteriaWithAhp(),
+            'criteria' => $this->eis->criteriaForForm(),
+            'saw-details' => $this->eis->sawDetails($period),
             default => abort(404),
         };
 
@@ -93,19 +95,14 @@ class EisController extends Controller
 
     public function saveWeights(EisWeightsRequest $request): JsonResponse|RedirectResponse
     {
-        $matrix = [];
-        foreach ($request->validated('matrix') as $row) {
-            $matrix[] = array_map('floatval', $row);
-        }
-
-        $result = $this->eis->saveWeights($matrix);
+        $result = $this->eis->saveWeights($request->validated('weights'));
         $this->eis->buildSnapshots(now()->format('Y-m'));
 
         if ($request->expectsJson()) {
-            return response()->json(['ok' => true, 'cr' => $result['cr']]);
+            return response()->json(['ok' => true, 'total_percent' => $result['total_percent']]);
         }
 
-        return redirect()->back()->with('success', 'Bobot kriteria EIS diperbarui.');
+        return redirect()->back()->with('success', 'Bobot kriteria EIS (SAW) diperbarui.');
     }
 
     public function sync(): RedirectResponse

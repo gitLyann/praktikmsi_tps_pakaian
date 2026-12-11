@@ -12,9 +12,7 @@ use App\Models\RestockRequest;
 use App\Models\Supplier;
 use App\Models\Transaction;
 use App\Models\TransactionDetail;
-use App\Services\AhpService;
 use App\Services\RestockRecommendationService;
-use App\Services\VikorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -27,10 +25,7 @@ class RestockRecommendationServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new RestockRecommendationService(
-            app(AhpService::class),
-            app(VikorService::class)
-        );
+        $this->service = new RestockRecommendationService;
     }
 
     public function test_menghitung_safety_stock_reorder_point_dan_jumlah_pemesanan(): void
@@ -172,7 +167,7 @@ class RestockRecommendationServiceTest extends TestCase
         $this->assertStringContainsString('reorder point', (string) $request->catatan);
     }
 
-    public function test_peringkat_vikor_menentukan_pemasok_yang_dipakai(): void
+    public function test_peringkat_saw_menentukan_pemasok_yang_dipakai(): void
     {
         $category = Category::factory()->create();
         $product = Product::factory()->create(['category_id' => $category->id, 'stock' => 5]);
@@ -209,7 +204,7 @@ class RestockRecommendationServiceTest extends TestCase
         $this->assertSame(25, $item['min_order_qty']);
     }
 
-    public function test_pemasok_preferred_dipakai_bila_ranking_vikor_tidak_ada(): void
+    public function test_pemasok_preferred_dipakai_bila_ranking_saw_tidak_ada(): void
     {
         $category = Category::factory()->create();
         $product = Product::factory()->create(['category_id' => $category->id, 'stock' => 5]);

@@ -112,7 +112,7 @@ class EisBackfillSnapshotTest extends TestCase
         $this->assertSame(6, StaffActivityLog::query()->count());
     }
 
-    public function test_snapshot_uses_service_metrics_and_vikor_ranking(): void
+    public function test_snapshot_uses_service_metrics_and_saw_ranking(): void
     {
         $user = User::factory()->create(['role' => 'staff']);
         $employee = Employee::query()->create(['user_id' => $user->id, 'name' => $user->name, 'position' => 'Kasir']);

@@ -8,7 +8,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('eis:snapshot {period? : Periode Y-m, default bulan ini}')]
-#[Description('Hitung snapshot kinerja staf dan ranking VIKOR untuk satu periode.')]
+#[Description('Hitung snapshot kinerja staf dan ranking SAW untuk satu periode.')]
 class EisSnapshotCommand extends Command
 {
     public function handle(EisService $eis): int
@@ -18,7 +18,7 @@ class EisSnapshotCommand extends Command
         $eis->syncStaffDimension();
         $snapshots = $eis->buildSnapshots($period);
 
-        $this->info('Snapshot EIS periode '.$period.' selesai. Staf: '.$snapshots->count().'.');
+        $this->info('Snapshot EIS (SAW) periode '.$period.' selesai. Staf: '.$snapshots->count().'.');
 
         return self::SUCCESS;
     }

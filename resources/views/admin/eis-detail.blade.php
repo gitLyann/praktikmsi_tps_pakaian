@@ -29,7 +29,7 @@
     <x-ui.stat-card label="Omzet" :value="'Rp '.number_format((float) ($snapshot?->total_sales ?? 0), 0, ',', '.')" icon="bi bi-cash-stack" tone="primary" />
     <x-ui.stat-card label="Transaksi" :value="$snapshot?->transactions_count ?? 0" icon="bi bi-receipt" tone="success" />
     <x-ui.stat-card label="Capaian Target" :value="number_format((float) ($snapshot?->target_achievement ?? 0), 2).'%'" icon="bi bi-bullseye" tone="warning" />
-    <x-ui.stat-card label="Skor Q / Ranking" :value="($snapshot?->performance_score !== null ? number_format((float) $snapshot->performance_score, 4) : '-').' / '.($snapshot?->rank ?? '-')" icon="bi bi-trophy" tone="danger" />
+    <x-ui.stat-card label="Skor V (SAW) / Ranking" :value="($snapshot?->performance_score !== null ? number_format((float) $snapshot->performance_score, 4) : '-').' / '.($snapshot?->rank ?? '-')" icon="bi bi-trophy" tone="danger" />
 </div>
 
 <div class="row g-3 mb-3">

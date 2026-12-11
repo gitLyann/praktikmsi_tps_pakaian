@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\EisCriterion;
 use App\Models\Employee;
+use App\Models\StaffPerformanceSnapshot;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\EisService;
@@ -58,15 +59,64 @@ class EisAccessTest extends TestCase
         $this->actingAs($admin)->get(route('admin.eis'))
             ->assertOk()
             ->assertSee('EIS Kinerja Staf')
-            ->assertSee('Profil')
-            ->assertSee('6 · EIS')
-            ->assertDontSee('SISTEM OAS &amp; MIS');
+            ->assertSee('Ranking Kinerja (SAW)')
+            ->assertSee('Bobot Kriteria SAW');
+
         $this->actingAs($admin)->getJson(route('admin.eis.data', ['name' => 'summary']))
             ->assertOk()
             ->assertJsonStructure(['period', 'active_staff', 'avg_target_achievement', 'open_exceptions']);
         $this->actingAs($admin)->getJson(route('admin.eis.data', ['name' => 'ranking']))
             ->assertOk()
             ->assertJsonStructure(['rows']);
+        $this->actingAs($admin)->getJson(route('admin.eis.data', ['name' => 'saw-details']))
+            ->assertOk()
+            ->assertJsonStructure(['criteria', 'rows', 'total_percent']);
+    }
+
+    public function test_admin_can_save_saw_weights_and_total_must_be_100(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $criteria = EisCriterion::query()->orderBy('id')->get();
+        $this->assertNotEmpty($criteria);
+
+        // Total != 100 ditolak.
+        $bad = [];
+        foreach ($criteria as $index => $criterion) {
+            $bad[] = [
+                'criterion_id' => $criterion->id,
+                'type' => $criterion->type,
+                'weight_percent' => $index === 0 ? 10 : 0,
+            ];
+        }
+        $this->actingAs($admin)->post(route('admin.eis.weights.store'), ['weights' => $bad])
+            ->assertSessionHasErrors('weights');
+
+        // Bobot lama tidak berubah.
+        $this->assertEqualsWithDelta(
+            (float) config('eis.criteria.'.$criteria->first()->code.'.weight'),
+            (float) $criteria->first()->fresh()->weight,
+            0.0001
+        );
+
+        // Total valid 100 diterima.
+        $good = [];
+        $values = [35, 20, 20, 10, 15];
+        foreach ($criteria->values() as $index => $criterion) {
+            $good[] = [
+                'criterion_id' => $criterion->id,
+                'type' => $criterion->type,
+                'weight_percent' => $values[$index] ?? 0,
+            ];
+        }
+
+        $this->actingAs($admin)->post(route('admin.eis.weights.store'), ['weights' => $good])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $sum = (float) EisCriterion::query()->sum('weight');
+        $this->assertEqualsWithDelta(1.0, $sum, 0.001);
+        $this->assertEqualsWithDelta(0.35, (float) EisCriterion::query()->where('code', 'sales')->value('weight'), 0.001);
+        $this->assertEqualsWithDelta(0.15, (float) EisCriterion::query()->where('code', 'avg_response_hours')->value('weight'), 0.001);
     }
 
     public function test_staff_only_receives_own_performance(): void
@@ -92,7 +142,7 @@ class EisAccessTest extends TestCase
         $this->actingAs($staffA)->get(route('staff.eis.index'))
             ->assertOk()
             ->assertSee('Kinerja Saya')
-            ->assertSee('6 · EIS')
+            ->assertSee('Skor V (SAW)')
             ->assertDontSee('Staf Beta');
 
         $response = $this->actingAs($staffA)->getJson(route('staff.eis.data', [
@@ -103,6 +153,12 @@ class EisAccessTest extends TestCase
         $this->assertCount(1, $response->json('datasets'));
         $this->assertSame('Staf Alpha', $response->json('datasets.0.name'));
         $this->assertStringNotContainsString('Staf Beta', json_encode($response->json()));
+
+        // Skor/ranking SAW tersimpan dan bisa dibaca untuk staf sendiri.
+        $snapshotA = StaffPerformanceSnapshot::query()->where('employee_id', $employeeA->id)->where('period', $period)->first();
+        $this->assertNotNull($snapshotA);
+        $this->assertNotNull($snapshotA->performance_score);
+        $this->assertNotNull($snapshotA->rank);
     }
 
     public function test_unauthorized_roles_and_guests_are_rejected(): void
