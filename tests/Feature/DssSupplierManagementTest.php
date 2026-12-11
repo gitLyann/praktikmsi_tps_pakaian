@@ -2,10 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\DssCriterion;
-use App\Models\DssCriterionComparison;
-use App\Models\DssRun;
-use App\Models\DssSupplierScore;
 use App\Models\Product;
 use App\Models\ProductSupplier;
 use App\Models\Supplier;

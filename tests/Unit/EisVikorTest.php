@@ -9,7 +9,7 @@ class EisVikorTest extends TestCase
 {
     public function test_q_is_sorted_ascending_and_cost_criterion_is_handled(): void
     {
-        $service = new VikorService();
+        $service = new VikorService;
 
         $result = $service->calculate(
             [

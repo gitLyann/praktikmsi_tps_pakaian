@@ -2,14 +2,17 @@
 
 namespace App\Models;
 
+use Database\Factories\StaffActivityLogFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StaffActivityLog extends Model
 {
-    /** @use HasFactory<\Database\Factories\StaffActivityLogFactory> */
+    /** @use HasFactory<StaffActivityLogFactory> */
     use HasFactory;
+
+    protected $connection = 'eis';
 
     protected $fillable = [
         'employee_id',
@@ -28,5 +31,10 @@ class StaffActivityLog extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    public function staff(): BelongsTo
+    {
+        return $this->belongsTo(DimStaff::class, 'employee_id');
     }
 }

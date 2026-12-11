@@ -10,6 +10,7 @@
     <div>
         <h3 class="mb-1"><i class="bi bi-person-lines-fill me-2"></i>Kinerja Saya</h3>
         <p class="text-muted mb-0 small">Data kinerja periode {{ $period }}. Hanya aktivitas akun Anda yang ditampilkan.</p>
+        <p class="text-muted mb-0 small">Data terakhir disinkronkan: <strong>{{ !empty($last_synced_at) ? \Carbon\Carbon::parse($last_synced_at)->format('d/m/Y H:i') : 'belum pernah' }}</strong></p>
     </div>
     <form method="GET" action="{{ route('staff.eis.index') }}" class="d-flex gap-2 align-items-center">
         <label for="eisStaffPeriod" class="small text-muted mb-0">Periode</label>
@@ -21,6 +22,13 @@
         <button class="btn btn-sm btn-primary">Terapkan</button>
     </form>
 </div>
+
+@if(! ($hasEisData ?? false))
+    <div class="alert alert-warning">
+        <strong>Database EIS belum berisi data.</strong>
+        <span class="small">Minta admin menekan "Sinkronkan Sekarang" di halaman EIS admin.</span>
+    </div>
+@endif
 
 <div class="row g-3 mb-3">
     <x-ui.stat-card label="Omzet Saya" :value="'Rp '.number_format((float) ($snapshot?->total_sales ?? 0), 0, ',', '.')" icon="bi bi-cash-stack" tone="primary" />

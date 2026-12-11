@@ -3,8 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\Category;
-use App\Models\Employee;
 use App\Models\EisCriterion;
+use App\Models\Employee;
 use App\Models\Product;
 use App\Models\RestockRequest;
 use App\Models\StaffActivityLog;

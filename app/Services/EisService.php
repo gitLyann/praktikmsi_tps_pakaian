@@ -2,17 +2,23 @@
 
 namespace App\Services;
 
+use App\Models\DimStaff;
+use App\Models\DssSupplierScore;
 use App\Models\EisCriterion;
 use App\Models\EisException;
 use App\Models\Employee;
+use App\Models\EtlRun;
+use App\Models\FactStaffDaily;
 use App\Models\RestockRequest;
 use App\Models\StaffActivityLog;
 use App\Models\StaffPerformanceSnapshot;
 use App\Models\StaffTarget;
 use App\Models\Transaction;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class EisService
@@ -47,22 +53,30 @@ class EisService
         return [$start, (clone $start)->endOfMonth()];
     }
 
-    public function activeEmployees(): Collection
+    /**
+     * Daftar staf aktif dari dimensi EIS (koneksi eis).
+     */
+    public function activeStaff(): Collection
     {
-        return Employee::query()
-            ->whereHas('user', fn ($query) => $query->where('role', 'staff'))
-            ->with('user')
-            ->orderBy('name')
-            ->get();
+        return DimStaff::query()->orderBy('name')->get();
     }
 
-    public function resolveEmployee(int $employeeId): ?Employee
+    public function resolveStaff(int $employeeId): ?DimStaff
     {
+        return DimStaff::query()->find($employeeId);
+    }
+
+    /**
+     * Sumber karyawan staf dari database utama (untuk ETL/sync).
+     */
+    public function sourceEmployees(): Collection
+    {
+        $staffUserIds = User::query()->where('role', 'staff')->pluck('id');
+
         return Employee::query()
-            ->whereKey($employeeId)
-            ->whereHas('user', fn ($query) => $query->where('role', 'staff'))
-            ->with('user')
-            ->first();
+            ->whereIn('user_id', $staffUserIds)
+            ->orderBy('name')
+            ->get();
     }
 
     /**
@@ -74,81 +88,97 @@ class EisService
 
         $snapshots = StaffPerformanceSnapshot::query()
             ->where('period', $period)
-            ->with('employee.user')
-            ->get();
+            ->get()
+            ->keyBy('employee_id');
 
-        $best = $snapshots->firstWhere('rank', 1);
+        $staff = $this->activeStaff();
+        $best = $snapshots->sortBy('rank')->first(fn ($row) => $row->rank !== null);
+        $bestStaff = $best ? $staff->firstWhere('id', $best->employee_id) : null;
 
         return [
             'period' => $period,
-            'active_staff' => $this->activeEmployees()->count(),
+            'active_staff' => $staff->count(),
             'avg_target_achievement' => round((float) $snapshots->avg('target_achievement'), 2),
             'best_staff' => $best === null ? null : [
                 'employee_id' => (int) $best->employee_id,
-                'name' => $best->employee?->name,
+                'name' => $bestStaff?->name,
                 'score' => $best->performance_score,
             ],
             'open_exceptions' => EisException::query()
                 ->where('period', $period)
                 ->whereNull('resolved_at')
                 ->count(),
+            'last_synced_at' => $this->lastSyncedAt()?->toDateTimeString(),
         ];
     }
 
     public function staffRanking(string $period): Collection
     {
+        $period = $this->normalizePeriod($period);
+        $staff = $this->activeStaff()->keyBy('id');
+
         return StaffPerformanceSnapshot::query()
-            ->where('period', $this->normalizePeriod($period))
-            ->with('employee.user')
+            ->where('period', $period)
             ->orderBy('rank')
             ->orderByDesc('target_achievement')
-            ->get();
+            ->get()
+            ->map(function (StaffPerformanceSnapshot $row) use ($staff) {
+                $dim = $staff->get($row->employee_id);
+                $row->setRelation('staff', $dim);
+                // Kompatibilitas view lama yang membaca ->employee.
+                $row->setRelation('employee', $dim);
+
+                return $row;
+            });
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function staffDetail(Employee $employee, string $period): array
+    public function staffDetail(DimStaff $staff, string $period): array
     {
         $period = $this->normalizePeriod($period);
         $start = Carbon::createFromFormat('Y-m', $period)->startOfMonth();
+        $employee = $this->mainEmployeeForStaff($staff);
 
         $snapshot = StaffPerformanceSnapshot::query()
-            ->where('employee_id', $employee->id)
+            ->where('employee_id', $staff->id)
             ->where('period', $period)
             ->first();
 
-        $transactions = $this->transactionRows($employee, $period)
-            ->sortByDesc('date')
-            ->take(10)
-            ->values();
+        $transactions = $employee
+            ? $this->transactionRows($employee, $period)->sortByDesc('date')->take(10)->values()
+            : collect();
 
-        $restocks = RestockRequest::query()
-            ->where('employee_id', $employee->id)
-            ->where('created_at', '>=', $start)
-            ->with('product')
-            ->latest()
-            ->limit(10)
-            ->get();
+        $restocks = $employee
+            ? RestockRequest::query()
+                ->where('employee_id', $employee->id)
+                ->where('created_at', '>=', $start)
+                ->with('product')
+                ->latest()
+                ->limit(10)
+                ->get()
+            : collect();
 
         $logs = StaffActivityLog::query()
-            ->where('employee_id', $employee->id)
+            ->where('employee_id', $staff->id)
             ->where('occurred_at', '>=', $start)
             ->latest('occurred_at')
             ->limit(10)
             ->get();
 
         $exceptions = EisException::query()
-            ->where('employee_id', $employee->id)
+            ->where('employee_id', $staff->id)
             ->where('period', $period)
             ->latest()
             ->get();
 
         return [
-            'employee' => $employee->load('user'),
+            'employee' => $employee ?? $staff,
+            'staff' => $staff,
             'period' => $period,
             'target' => StaffTarget::query()
-                ->where('employee_id', $employee->id)
+                ->where('employee_id', $staff->id)
                 ->where('period', $period)
                 ->first(),
             'snapshot' => $snapshot,
@@ -156,16 +186,17 @@ class EisService
             'restocks' => $restocks,
             'activity_logs' => $logs,
             'exceptions' => $exceptions,
-            'trend' => $this->trendForEmployees(collect([$employee]), $period),
+            'trend' => $this->trendForStaff(collect([$staff]), $period),
+            'last_synced_at' => $this->lastSyncedAt()?->toDateTimeString(),
         ];
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function myPerformance(Employee $employee, string $period): array
+    public function myPerformance(DimStaff $staff, string $period): array
     {
-        $detail = $this->staffDetail($employee, $period);
+        $detail = $this->staffDetail($staff, $period);
         unset($detail['employee']);
 
         return $detail;
@@ -176,7 +207,7 @@ class EisService
      */
     public function trendBySales(string $period): array
     {
-        return $this->trendForEmployees($this->activeEmployees(), $period);
+        return $this->trendForStaff($this->activeStaff(), $period);
     }
 
     /**
@@ -185,10 +216,10 @@ class EisService
     public function activityMix(string $period): array
     {
         [$start, $end] = $this->periodBounds($this->normalizePeriod($period));
-        $employeeIds = $this->activeEmployees()->pluck('id');
+        $staffIds = $this->activeStaff()->pluck('id');
 
         $rows = StaffActivityLog::query()
-            ->whereIn('employee_id', $employeeIds)
+            ->whereIn('employee_id', $staffIds)
             ->whereBetween('occurred_at', [$start, $end])
             ->selectRaw('activity_type, COUNT(*) as total')
             ->groupBy('activity_type')
@@ -210,11 +241,11 @@ class EisService
     /**
      * @return array<string, mixed>
      */
-    public function myActivityMix(Employee $employee, string $period): array
+    public function myActivityMix(DimStaff $staff, string $period): array
     {
         [$start, $end] = $this->periodBounds($this->normalizePeriod($period));
         $rows = StaffActivityLog::query()
-            ->where('employee_id', $employee->id)
+            ->where('employee_id', $staff->id)
             ->whereBetween('occurred_at', [$start, $end])
             ->selectRaw('activity_type, COUNT(*) as total')
             ->groupBy('activity_type')
@@ -235,12 +266,20 @@ class EisService
 
     public function exceptions(string $period): Collection
     {
+        $staff = $this->activeStaff()->keyBy('id');
+
         return EisException::query()
             ->where('period', $this->normalizePeriod($period))
-            ->with('employee.user')
             ->orderByDesc('severity')
             ->latest()
-            ->get();
+            ->get()
+            ->map(function (EisException $row) use ($staff) {
+                $dim = $staff->get($row->employee_id);
+                $row->setRelation('staff', $dim);
+                $row->setRelation('employee', $dim);
+
+                return $row;
+            });
     }
 
     public function resolveException(EisException $exception): EisException
@@ -294,19 +333,271 @@ class EisService
         return $result;
     }
 
+    public function lastSyncedAt(): ?Carbon
+    {
+        $run = EtlRun::query()->where('status', 'success')->latest('selesai')->first();
+
+        return $run?->selesai;
+    }
+
+    public function hasEisData(): bool
+    {
+        try {
+            if (! Schema::connection('eis')->hasTable('dim_staff')) {
+                return false;
+            }
+
+            $hasDim = DimStaff::query()->exists();
+            $hasFact = FactStaffDaily::query()->exists();
+            $hasSnapshot = Schema::connection('eis')->hasTable('staff_performance_snapshots')
+                && StaffPerformanceSnapshot::query()->exists();
+            $hasRun = Schema::connection('eis')->hasTable('etl_runs')
+                && EtlRun::query()->where('status', 'success')->exists();
+
+            return $hasDim || $hasFact || $hasSnapshot || $hasRun;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    public function sync(bool $fresh = false): EtlRun
+    {
+        $run = EtlRun::query()->create([
+            'mulai' => now(),
+            'status' => 'running',
+            'jumlah_baris' => 0,
+        ]);
+
+        try {
+            $rows = 0;
+            $period = now()->format('Y-m');
+
+            if ($fresh) {
+                // --fresh hanya membangun ulang dimensi/fakta ETL dan riwayat etl_runs.
+                // Tabel EIS lain (kriteria, target, log aktivitas, snapshot, exception) tidak disentuh.
+                $mulai = $run->mulai ?? now();
+                DB::connection('eis')->transaction(function () {
+                    FactStaffDaily::query()->delete();
+                    DimStaff::query()->delete();
+                    EtlRun::query()->delete();
+                });
+
+                // Recreate run record karena etl_runs ikut dibangun ulang oleh --fresh.
+                $run = EtlRun::query()->create([
+                    'mulai' => $mulai,
+                    'status' => 'running',
+                    'jumlah_baris' => 0,
+                ]);
+            }
+
+            $employees = $this->sourceEmployees();
+
+            $rows += DB::connection('eis')->transaction(function () use ($employees) {
+                $count = 0;
+                foreach ($employees as $employee) {
+                    DimStaff::query()->updateOrCreate(
+                        ['id' => $employee->id],
+                        [
+                            'user_id' => $employee->user_id,
+                            'name' => $employee->name,
+                            'jabatan' => $employee->position,
+                        ]
+                    );
+                    $count++;
+                }
+
+                return $count;
+            });
+
+            $rows += DB::connection('eis')->transaction(fn () => $this->syncFactStaffDaily($employees));
+            $rows += DB::connection('eis')->transaction(fn () => $this->syncActivityLogs());
+
+            // Rebuild snapshot periode berjalan agar halaman EIS langsung punya data.
+            DB::connection('eis')->transaction(fn () => $this->buildSnapshots($period));
+
+            $run->forceFill([
+                'selesai' => now(),
+                'status' => 'success',
+                'jumlah_baris' => $rows,
+                'error' => null,
+            ])->save();
+        } catch (\Throwable $e) {
+            $run->forceFill([
+                'selesai' => now(),
+                'status' => 'failed',
+                'error' => $e->getMessage(),
+            ])->save();
+
+            throw $e;
+        }
+
+        return $run->fresh();
+    }
+
+    private function syncFactStaffDaily(Collection $employees): int
+    {
+        $rows = 0;
+        $from = now()->subDays(90)->startOfDay();
+
+        foreach ($employees as $employee) {
+            $txRows = Transaction::query()
+                ->where('status', 'completed')
+                ->where('employee_id', $this->logger->transactionEmployeeValue($employee))
+                ->where('date', '>=', $from)
+                ->selectRaw('DATE(date) as tanggal, COUNT(*) as transaksi_dilayani, SUM(total) as omzet_dilayani')
+                ->groupByRaw('DATE(date)')
+                ->get();
+
+            $restockRows = RestockRequest::query()
+                ->where('employee_id', $employee->id)
+                ->where('created_at', '>=', $from)
+                ->selectRaw("DATE(created_at) as tanggal, COUNT(*) as restock_diajukan, SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as restock_disetujui")
+                ->groupByRaw('DATE(created_at)')
+                ->get();
+
+            // Gunakan nilai tanggal (bukan key koleksi). Abaikan nilai non-tanggal/null agar
+            // data kotor dari DB utama tidak membuat ETL gagal (bug: Carbon parse "1").
+            $dates = collect($txRows->pluck('tanggal')->all())
+                ->merge($restockRows->pluck('tanggal')->all())
+                ->filter(fn ($value) => $this->isParseableDate($value))
+                ->map(fn ($value) => Carbon::parse((string) $value)->toDateString())
+                ->unique()
+                ->values();
+
+            foreach ($dates as $tanggalKey) {
+                $tx = $txRows->first(fn ($r) => $this->sameDate($r->tanggal ?? null, $tanggalKey));
+                $rs = $restockRows->first(fn ($r) => $this->sameDate($r->tanggal ?? null, $tanggalKey));
+
+                $payload = [
+                    'transaksi_dilayani' => (int) ($tx->transaksi_dilayani ?? 0),
+                    'restock_diajukan' => (int) ($rs->restock_diajukan ?? 0),
+                    'restock_disetujui' => (int) ($rs->restock_disetujui ?? 0),
+                    'omzet_dilayani' => (float) ($tx->omzet_dilayani ?? 0),
+                ];
+
+                $existing = FactStaffDaily::query()
+                    ->where('staff_id', $employee->id)
+                    ->whereDate('tanggal', $tanggalKey)
+                    ->first();
+
+                if ($existing) {
+                    $existing->fill($payload)->save();
+                } else {
+                    FactStaffDaily::query()->create(array_merge([
+                        'tanggal' => $tanggalKey,
+                        'staff_id' => $employee->id,
+                    ], $payload));
+                }
+
+                $rows++;
+            }
+        }
+
+        return $rows;
+    }
+
+    private function isParseableDate(mixed $value): bool
+    {
+        if ($value === null || $value === '') {
+            return false;
+        }
+
+        if (is_int($value) || is_float($value)) {
+            // Angka mentah (mis. indeks/key "1") bukan tanggal.
+            return false;
+        }
+
+        $string = trim((string) $value);
+        if ($string === '' || preg_match('/^\d+$/', $string) === 1) {
+            return false;
+        }
+
+        try {
+            Carbon::parse($string);
+
+            return true;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    private function sameDate(mixed $value, string $tanggalKey): bool
+    {
+        if (! $this->isParseableDate($value)) {
+            return false;
+        }
+
+        return Carbon::parse((string) $value)->toDateString() === $tanggalKey;
+    }
+
+    private function syncActivityLogs(): int
+    {
+        // Idempotent: log* memakai firstOrCreate pada tabel activity log EIS.
+        $count = 0;
+
+        Transaction::query()
+            ->where('status', 'completed')
+            ->whereNotNull('employee_id')
+            ->orderBy('id')
+            ->chunkById(200, function ($rows) use (&$count) {
+                foreach ($rows as $row) {
+                    $this->logger->logTransaction($row);
+                    $count++;
+                }
+            });
+
+        RestockRequest::query()->orderBy('id')->chunkById(200, function ($rows) use (&$count) {
+            foreach ($rows as $row) {
+                $this->logger->logRestockRequested($row);
+                $count++;
+                $this->logger->logRestockDecided($row);
+            }
+        });
+
+        DssSupplierScore::query()->orderBy('id')->chunkById(200, function ($rows) use (&$count) {
+            foreach ($rows as $row) {
+                $this->logger->logSupplierEvaluated($row);
+                $count++;
+            }
+        });
+
+        return $count;
+    }
+
+    public function syncStaffDimension(): int
+    {
+        $rows = 0;
+        foreach ($this->sourceEmployees() as $employee) {
+            DimStaff::query()->updateOrCreate(
+                ['id' => $employee->id],
+                [
+                    'user_id' => $employee->user_id,
+                    'name' => $employee->name,
+                    'jabatan' => $employee->position,
+                ]
+            );
+            $rows++;
+        }
+
+        return $rows;
+    }
+
     public function buildSnapshots(string $period): Collection
     {
         $period = $this->normalizePeriod($period);
-        $employees = $this->activeEmployees();
+        $this->syncStaffDimension();
+        $staffList = $this->activeStaff();
+        $employees = $this->sourceEmployees()->keyBy('id');
         $criteria = EisCriterion::query()->orderBy('id')->get();
         $metricsById = [];
         $scoresById = [];
 
-        foreach ($employees as $employee) {
-            $metricsById[$employee->id] = $this->metricsFor($employee, $period);
+        foreach ($staffList as $staff) {
+            $employee = $employees->get($staff->id);
+            $metricsById[$staff->id] = $this->metricsForStaff($staff, $employee, $period);
         }
 
-        if ($criteria->isNotEmpty() && $employees->isNotEmpty()) {
+        if ($criteria->isNotEmpty() && $staffList->isNotEmpty()) {
             $decisionMatrix = [];
             $weights = [];
             $types = [];
@@ -316,8 +607,8 @@ class EisService
                 $default = config('eis.criteria.'.$criterion->code, []);
                 $metric = $default['metric'] ?? 'total_sales';
 
-                foreach ($employees as $employee) {
-                    $decisionMatrix[$employee->id][$key] = (float) ($metricsById[$employee->id][$metric] ?? 0);
+                foreach ($staffList as $staff) {
+                    $decisionMatrix[$staff->id][$key] = (float) ($metricsById[$staff->id][$metric] ?? 0);
                 }
 
                 $weights[$key] = (float) $criterion->weight;
@@ -336,8 +627,8 @@ class EisService
             }
         }
 
-        foreach ($employees as $employee) {
-            $this->writeSnapshot($employee, $period, $metricsById[$employee->id], $scoresById[$employee->id] ?? null);
+        foreach ($staffList as $staff) {
+            $this->writeSnapshot($staff, $period, $metricsById[$staff->id], $scoresById[$staff->id] ?? null);
         }
 
         return $this->staffRanking($period);
@@ -347,10 +638,10 @@ class EisService
      * @param  array<string, mixed>  $metrics
      * @param  array<string, mixed>|null  $scoreRow
      */
-    private function writeSnapshot(Employee $employee, string $period, array $metrics, ?array $scoreRow): void
+    private function writeSnapshot(DimStaff $staff, string $period, array $metrics, ?array $scoreRow): void
     {
         $target = StaffTarget::query()
-            ->where('employee_id', $employee->id)
+            ->where('employee_id', $staff->id)
             ->where('period', $period)
             ->first();
 
@@ -363,10 +654,10 @@ class EisService
 
         $metrics['target_achievement'] = round($achievement, 2);
         $metrics['status'] = $this->statusFor($metrics);
-        $this->syncExceptions($employee, $period, $metrics);
+        $this->syncExceptions($staff, $period, $metrics);
 
         StaffPerformanceSnapshot::query()->updateOrCreate(
-            ['employee_id' => $employee->id, 'period' => $period],
+            ['employee_id' => $staff->id, 'period' => $period],
             [
                 'transactions_count' => $metrics['transactions_count'],
                 'total_sales' => $metrics['total_sales'],
@@ -386,16 +677,16 @@ class EisService
     /**
      * @return array<string, mixed>
      */
-    private function metricsFor(Employee $employee, string $period): array
+    private function metricsForStaff(DimStaff $staff, ?Employee $employee, string $period): array
     {
         [$start, $end] = $this->periodBounds($period);
 
-        $transactions = $this->transactionRows($employee, $period);
+        $transactions = $employee ? $this->transactionRows($employee, $period) : collect();
         $totalSales = (float) $transactions->sum('total');
         $transactionCount = $transactions->count();
 
         $restocks = RestockRequest::query()
-            ->where('employee_id', $employee->id)
+            ->where('employee_id', $staff->id)
             ->whereBetween('created_at', [$start, $end])
             ->get();
 
@@ -409,13 +700,13 @@ class EisService
             ->avg() ?? 0;
 
         $evaluations = StaffActivityLog::query()
-            ->where('employee_id', $employee->id)
+            ->where('employee_id', $staff->id)
             ->where('activity_type', 'supplier_evaluated')
             ->whereBetween('occurred_at', [$start, $end])
             ->count();
 
         $hasRecentActivity = StaffActivityLog::query()
-            ->where('employee_id', $employee->id)
+            ->where('employee_id', $staff->id)
             ->where('occurred_at', '>=', now()->subDays((int) config('eis.exception.inactive_days', 7)))
             ->exists();
 
@@ -439,13 +730,14 @@ class EisService
 
         return Transaction::query()
             ->where('status', 'completed')
-            ->when(
-                DB::connection()->getDriverName() === 'mysql',
-                fn ($query) => $query->where('employee_id', $employee->user_id),
-                fn ($query) => $query->where('employee_id', $employee->id)
-            )
+            ->where('employee_id', $this->logger->transactionEmployeeValue($employee))
             ->whereBetween('date', [$start, $end])
             ->get();
+    }
+
+    private function mainEmployeeForStaff(DimStaff $staff): ?Employee
+    {
+        return Employee::query()->find($staff->id);
     }
 
     /**
@@ -472,45 +764,45 @@ class EisService
     /**
      * @param  array<string, mixed>  $metrics
      */
-    private function syncExceptions(Employee $employee, string $period, array $metrics): void
+    private function syncExceptions(DimStaff $staff, string $period, array $metrics): void
     {
         $red = (float) config('eis.target.red_below', 70);
         $yellow = (float) config('eis.target.yellow_below', 90);
         $achievement = (float) $metrics['target_achievement'];
 
         if ($achievement < $red) {
-            $this->upsertException($employee, $period, 'target_achievement', 'danger',
+            $this->upsertException($staff, $period, 'target_achievement', 'danger',
                 'Capaian target hanya '.number_format($achievement, 2).'% (di bawah '.number_format($red, 0).'%).');
         } elseif ($achievement < $yellow) {
-            $this->upsertException($employee, $period, 'target_achievement', 'warning',
+            $this->upsertException($staff, $period, 'target_achievement', 'warning',
                 'Capaian target '.number_format($achievement, 2).'% (di bawah '.number_format($yellow, 0).'%).');
         }
 
         if ((float) $metrics['rejection_rate'] > (float) config('eis.exception.rejected_rate_above', 50)) {
-            $this->upsertException($employee, $period, 'restock_rejected', 'danger',
+            $this->upsertException($staff, $period, 'restock_rejected', 'danger',
                 'Restock ditolak '.number_format((float) $metrics['rejection_rate'], 2).'% pada periode ini.');
         }
 
         if ((float) $metrics['avg_response_hours'] > (float) config('eis.exception.response_hours_above', 24)) {
-            $this->upsertException($employee, $period, 'slow_response', 'warning',
+            $this->upsertException($staff, $period, 'slow_response', 'warning',
                 'Rata-rata respons '.number_format((float) $metrics['avg_response_hours'], 2).' jam.');
         }
 
         if (! $metrics['has_recent_activity']) {
-            $this->upsertException($employee, $period, 'inactive', 'danger',
+            $this->upsertException($staff, $period, 'inactive', 'danger',
                 'Tidak ada aktivitas dalam '.config('eis.exception.inactive_days', 7).' hari terakhir.');
         }
     }
 
     private function upsertException(
-        Employee $employee,
+        DimStaff $staff,
         string $period,
         string $type,
         string $severity,
         string $message
     ): void {
         $exception = EisException::query()->firstOrNew([
-            'employee_id' => $employee->id,
+            'employee_id' => $staff->id,
             'period' => $period,
             'type' => $type,
         ]);
@@ -525,7 +817,7 @@ class EisService
     /**
      * @return array<string, mixed>
      */
-    private function trendForEmployees(Collection $employees, string $period): array
+    private function trendForStaff(Collection $staffList, string $period): array
     {
         $period = $this->normalizePeriod($period);
         [$start, $end] = $this->periodBounds($period);
@@ -538,22 +830,62 @@ class EisService
             $cursor->addDay();
         }
 
+        $factRows = collect();
+        try {
+            if (Schema::connection('eis')->hasTable('fact_staff_daily')) {
+                $factRows = FactStaffDaily::query()
+                    ->whereIn('staff_id', $staffList->pluck('id')->all())
+                    ->whereDate('tanggal', '>=', $start->toDateString())
+                    ->whereDate('tanggal', '<=', $end->toDateString())
+                    ->get()
+                    ->groupBy('staff_id');
+            }
+        } catch (\Throwable $e) {
+            $factRows = collect();
+        }
+
+        $employees = $this->sourceEmployees()->keyBy('id');
         $series = [];
-        foreach ($employees as $employee) {
+        foreach ($staffList as $staff) {
             $totals = array_fill(0, count($labels), 0.0);
+            $rows = $factRows->get($staff->id, collect());
 
-            foreach ($this->transactionRows($employee, $period) as $transaction) {
-                $day = Carbon::parse($transaction->date)->toDateString();
-                $index = array_search($day, $labels, true);
+            if ($rows->isNotEmpty()) {
+                // Sumber utama: fact_staff_daily di DB EIS.
+                foreach ($rows as $row) {
+                    if (! $this->isParseableDate($row->tanggal ?? null)) {
+                        continue;
+                    }
 
-                if ($index !== false) {
-                    $totals[$index] += (float) $transaction->total;
+                    $day = Carbon::parse((string) $row->tanggal)->toDateString();
+                    $index = array_search($day, $labels, true);
+
+                    if ($index !== false) {
+                        $totals[$index] += (float) $row->omzet_dilayani;
+                    }
+                }
+            } else {
+                // Fallback kompatibilitas: hitung dari transaksi DB utama bila fact belum tersinkron.
+                $employee = $employees->get($staff->id);
+                if ($employee) {
+                    foreach ($this->transactionRows($employee, $period) as $transaction) {
+                        if (! $this->isParseableDate($transaction->date ?? null)) {
+                            continue;
+                        }
+
+                        $day = Carbon::parse((string) $transaction->date)->toDateString();
+                        $index = array_search($day, $labels, true);
+
+                        if ($index !== false) {
+                            $totals[$index] += (float) $transaction->total;
+                        }
+                    }
                 }
             }
 
             $series[] = [
-                'employee_id' => (int) $employee->id,
-                'name' => $employee->name,
+                'employee_id' => (int) $staff->id,
+                'name' => $staff->name,
                 'data' => array_map(fn (float $value) => round($value, 2), $totals),
             ];
         }

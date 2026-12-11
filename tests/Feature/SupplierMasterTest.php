@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\ProductSupplier;
 use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -140,7 +141,7 @@ class SupplierMasterTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $supplier = Supplier::factory()->create();
 
-        \App\Models\ProductSupplier::factory()->create(['supplier_id' => $supplier->id]);
+        ProductSupplier::factory()->create(['supplier_id' => $supplier->id]);
 
         $this->actingAs($admin)
             ->delete(route('supplier.master.destroy', $supplier->id))

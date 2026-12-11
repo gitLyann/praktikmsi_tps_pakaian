@@ -12,7 +12,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('eis:backfill')]
-#[Description('Bangun staff_activity_logs dari transaksi, restock, dan penilaian supplier yang sudah ada.')]
+#[Description('Bangun staff_activity_logs EIS dari transaksi, restock, dan penilaian supplier yang sudah ada.')]
 class EisBackfillCommand extends Command
 {
     public function handle(EisActivityLogger $logger): int
@@ -22,16 +22,17 @@ class EisBackfillCommand extends Command
         Transaction::query()
             ->where('status', 'completed')
             ->whereNotNull('employee_id')
+            ->orderBy('id')
             ->chunkById(200, fn ($rows) => $rows->each(fn ($row) => $logger->logTransaction($row)));
 
-        RestockRequest::query()->chunkById(200, function ($rows) use ($logger) {
+        RestockRequest::query()->orderBy('id')->chunkById(200, function ($rows) use ($logger) {
             foreach ($rows as $row) {
                 $logger->logRestockRequested($row);
                 $logger->logRestockDecided($row);
             }
         });
 
-        DssSupplierScore::query()->chunkById(200, fn ($rows) => $rows->each(fn ($row) => $logger->logSupplierEvaluated($row)));
+        DssSupplierScore::query()->orderBy('id')->chunkById(200, fn ($rows) => $rows->each(fn ($row) => $logger->logSupplierEvaluated($row)));
 
         $after = StaffActivityLog::query()->count();
 

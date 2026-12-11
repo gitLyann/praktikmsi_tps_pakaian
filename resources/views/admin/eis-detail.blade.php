@@ -10,6 +10,8 @@
     <div>
         <h3 class="mb-1"><i class="bi bi-person-lines-fill me-2"></i>{{ $employee->name }}</h3>
         <p class="text-muted mb-0 small">Periode {{ $period }} · {{ $employee->position ?? 'Staf' }}</p>
+        <p class="text-muted mb-0 small">Data terakhir disinkronkan: <strong>{{ !empty($last_synced_at) ? \Carbon\Carbon::parse($last_synced_at)->format('d/m/Y H:i') : 'belum pernah' }}</strong></p>
+        <p class="text-muted mb-0 small">Data terakhir disinkronkan: <strong>{{ !empty($last_synced_at) ? \Carbon\Carbon::parse($last_synced_at)->format('d/m/Y H:i') : 'belum pernah' }}</strong></p>
     </div>
     <div class="d-flex gap-2">
         <form method="GET" action="{{ route('admin.eis.detail', $employee->id) }}">

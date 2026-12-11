@@ -1,9 +1,9 @@
 <?php
 
 use App\Http\Middleware\EnsureUserHasRole;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
-use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 

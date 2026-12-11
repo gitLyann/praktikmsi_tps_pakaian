@@ -45,10 +45,10 @@ class CartAddFlowTest extends TestCase
 
         // Tombol "+ Keranjang" memakai data-cart-open (dibuka lewat modal),
         // bukan form submit langsung ke route tambah keranjang.
-        $this->assertStringContainsString('data-cart-open="' . $produk->id . '"', $html);
+        $this->assertStringContainsString('data-cart-open="'.$produk->id.'"', $html);
         $this->assertStringContainsString('id="cartModal"', $html);
         $this->assertStringContainsString('Masukkan keranjang', $html);
-        $this->assertStringNotContainsString('action="' . route('toko.cart.add', $produk->id) . '"', $html);
+        $this->assertStringNotContainsString('action="'.route('toko.cart.add', $produk->id).'"', $html);
 
         // Keranjang tetap kosong selama modal belum dikonfirmasi.
         $this->assertDatabaseCount('carts', 0);

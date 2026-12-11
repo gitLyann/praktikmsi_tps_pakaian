@@ -19,10 +19,15 @@ use InvalidArgumentException;
 class PaymentService
 {
     public const GRUP_KARTU = 'card';
+
     public const GRUP_ATM = 'atm';
+
     public const GRUP_EMONEY = 'emoney';
+
     public const GRUP_DIRECT_DEBIT = 'direct_debit';
+
     public const GRUP_GERAI = 'gerai';
+
     public const GRUP_TUNAI = 'tunai';
 
     /**
@@ -156,12 +161,12 @@ class PaymentService
 
     private function generateVirtualAccount(string $code): string
     {
-        return $this->virtualAccountPrefix($code) . Str::padLeft((string) random_int(0, 9999999999), 10, '0');
+        return $this->virtualAccountPrefix($code).Str::padLeft((string) random_int(0, 9999999999), 10, '0');
     }
 
     private function generateVoucherCode(): string
     {
-        return 'GERAI-' . Str::upper(Str::random(8));
+        return 'GERAI-'.Str::upper(Str::random(8));
     }
 
     /** Hanya 4 digit terakhir nomor HP yang boleh disimpan. */

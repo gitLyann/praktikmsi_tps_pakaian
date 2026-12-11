@@ -30,10 +30,10 @@ trait HandlesProductImage
         }
 
         $extension = strtolower($file->getClientOriginalExtension());
-        $namaFile = time() . '_' . Str::random(8) . '.' . $extension;
+        $namaFile = time().'_'.Str::random(8).'.'.$extension;
         $file->move($folder, $namaFile);
 
-        return 'images/produk/' . $namaFile;
+        return 'images/produk/'.$namaFile;
     }
 
     /**

@@ -21,7 +21,7 @@ class Product extends Model
         'image',
         'description',
         'price',
-        'stock'
+        'stock',
     ];
 
     // Relasi ke Kategori

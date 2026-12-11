@@ -8,23 +8,48 @@ use App\Models\RestockRequest;
 use App\Models\StaffActivityLog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class EisActivityLogger
 {
-    public function resolveEmployeeIdFromTransaction(int $transactionEmployeeId): ?int
-    {
-        if (DB::connection()->getDriverName() === 'mysql') {
-            return Employee::query()->where('user_id', $transactionEmployeeId)->value('id');
-        }
-
-        return Employee::query()->whereKey($transactionEmployeeId)->value('id');
-    }
-
+    /**
+     * Nilai employee_id yang disimpan pada transaksi.
+     * - Skema lama (project ini): kolom transaksi.employee_id merujuk ke employees.id.
+     * - Skema MySQL tertentu: bisa merujuk ke employees.user_id. Deteksi via FK (jika ada),
+     *   fallback: cocokkan berdasarkan data karyawan.
+     */
     public function transactionEmployeeValue(Employee $employee): int
     {
-        return DB::connection()->getDriverName() === 'mysql'
-            ? (int) $employee->user_id
-            : (int) $employee->id;
+        $driver = DB::connection()->getDriverName();
+
+        if ($driver === 'mysql') {
+            try {
+                $fk = DB::selectOne(
+                    "SELECT REFERENCED_COLUMN_NAME col FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'transactions' AND COLUMN_NAME = 'employee_id' AND REFERENCED_TABLE_NAME = 'employees' LIMIT 1"
+                );
+                if ($fk && ($fk->col ?? null) === 'user_id') {
+                    return (int) $employee->user_id;
+                }
+                if ($fk && ($fk->col ?? null) === 'id') {
+                    return (int) $employee->id;
+                }
+            } catch (\Throwable $e) {
+                // fallback di bawah
+            }
+        }
+
+        // Default aman untuk skema project ini: transactions.employee_id = employees.id
+        return (int) $employee->id;
+    }
+
+    public function resolveEmployeeIdFromTransaction(int $transactionEmployeeId): ?int
+    {
+        $employee = Employee::query()->find($transactionEmployeeId);
+        if ($employee) {
+            return (int) $employee->id;
+        }
+
+        return Employee::query()->where('user_id', $transactionEmployeeId)->value('id');
     }
 
     public function logTransaction(Model $transaction): void
@@ -120,6 +145,11 @@ class EisActivityLogger
         ?array $meta = null
     ): void {
         try {
+            // Tabel EIS ada di koneksi 'eis'; jangan tulis saat schema belum ada.
+            if (! Schema::connection('eis')->hasTable('staff_activity_logs')) {
+                return;
+            }
+
             StaffActivityLog::query()->firstOrCreate(
                 [
                     'employee_id' => $employeeId,

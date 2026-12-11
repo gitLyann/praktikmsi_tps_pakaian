@@ -139,6 +139,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/eis/staf/{employee}', [AdminEisController::class, 'detail'])->name('admin.eis.detail');
         Route::post('/admin/eis/target', [AdminEisController::class, 'storeTarget'])->name('admin.eis.target.store');
         Route::post('/admin/eis/bobot', [AdminEisController::class, 'saveWeights'])->name('admin.eis.weights.store');
+        Route::post('/admin/eis/sync', [AdminEisController::class, 'sync'])->name('admin.eis.sync');
         Route::post('/admin/eis/exception/{exception}/resolve', [AdminEisController::class, 'resolveException'])->name('admin.eis.exception.resolve');
     });
 

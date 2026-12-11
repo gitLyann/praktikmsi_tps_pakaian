@@ -2,8 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\Product;
-use App\Models\Employee;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -18,7 +16,7 @@ class RestockRequest extends Model
         'status',
         'catatan',
         'supplier_id',
-        'dss_run_id'
+        'dss_run_id',
     ];
 
     // Relasi ke Produk

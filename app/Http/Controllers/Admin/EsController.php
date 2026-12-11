@@ -63,6 +63,7 @@ class EsController extends Controller
         if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $period)) {
             $period = now()->format('Y-m');
         }
+
         return response()->json($this->es->revenueTarget($period));
     }
 
@@ -79,6 +80,7 @@ class EsController extends Controller
         if ($request->expectsJson()) {
             return response()->json(['ok' => true, 'data' => $this->es->revenueTarget($validated['period'])]);
         }
+
         return redirect()->route('admin.es')->with('success', 'Target omzet periode '.$validated['period'].' disimpan.');
     }
 }

@@ -58,7 +58,9 @@ class EisAccessTest extends TestCase
         $this->actingAs($admin)->get(route('admin.eis'))
             ->assertOk()
             ->assertSee('EIS Kinerja Staf')
-            ->assertSee('Profil');
+            ->assertSee('Profil')
+            ->assertSee('6 · EIS')
+            ->assertDontSee('SISTEM OAS &amp; MIS');
         $this->actingAs($admin)->getJson(route('admin.eis.data', ['name' => 'summary']))
             ->assertOk()
             ->assertJsonStructure(['period', 'active_staff', 'avg_target_achievement', 'open_exceptions']);
@@ -90,6 +92,7 @@ class EisAccessTest extends TestCase
         $this->actingAs($staffA)->get(route('staff.eis.index'))
             ->assertOk()
             ->assertSee('Kinerja Saya')
+            ->assertSee('6 · EIS')
             ->assertDontSee('Staf Beta');
 
         $response = $this->actingAs($staffA)->getJson(route('staff.eis.data', [
@@ -112,11 +115,14 @@ class EisAccessTest extends TestCase
         $this->actingAs($pelanggan)->getJson(route('admin.eis.data', ['name' => 'summary']))->assertStatus(403);
         $this->actingAs($pelanggan)->get(route('staff.eis.index'))->assertStatus(403);
         $this->actingAs($admin)->get(route('staff.eis.index'))->assertStatus(403);
+        $this->actingAs($staff)->post(route('admin.eis.sync'))->assertStatus(403);
+        $this->actingAs($pelanggan)->post(route('admin.eis.sync'))->assertStatus(403);
 
         auth()->logout();
         $this->get(route('admin.eis'))->assertRedirect(route('login'));
         $this->get(route('staff.eis.index'))->assertRedirect(route('login'));
         $this->getJson(route('admin.eis.data', ['name' => 'summary']))->assertStatus(401);
         $this->getJson(route('staff.eis.data', ['name' => 'trend']))->assertStatus(401);
+        $this->post(route('admin.eis.sync'))->assertRedirect(route('login'));
     }
 }

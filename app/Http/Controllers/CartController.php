@@ -19,8 +19,7 @@ class CartController extends Controller
     public function __construct(
         private readonly TransactionCustomerResolver $customerResolver,
         private readonly PaymentService $paymentService,
-    ) {
-    }
+    ) {}
 
     /**
      * Menyimpan niat "tambah ke keranjang" untuk tamu, lalu mengarahkan ke
@@ -76,7 +75,7 @@ class CartController extends Controller
     {
         $intent = $request->session()->pull('cart.intent');
 
-        if (!$intent) {
+        if (! $intent) {
             return redirect()->route('toko.index');
         }
 
@@ -89,7 +88,7 @@ class CartController extends Controller
 
         $product = Product::find($intent['product_id']);
 
-        if (!$product) {
+        if (! $product) {
             return redirect()->route('toko.index')->with('error', 'Produk tidak tersedia.');
         }
 
@@ -166,6 +165,7 @@ class CartController extends Controller
 
         if ($request->expectsJson()) {
             $count = Auth::user()->carts()->sum('quantity');
+
             return response()->json([
                 'success' => true,
                 'message' => 'Produk ditambahkan ke keranjang.',
@@ -190,7 +190,7 @@ class CartController extends Controller
         $qty = (int) $request->input('quantity');
         $product = $cart->product;
 
-        if (!$product) {
+        if (! $product) {
             abort(404);
         }
         if ($product->stock < $qty) {
@@ -261,7 +261,7 @@ class CartController extends Controller
             foreach ($items as $item) {
                 $product = $item->product()->lockForUpdate()->first();
 
-                if (!$product) {
+                if (! $product) {
                     abort(404);
                 }
                 if ($product->stock < $item->quantity) {
@@ -283,7 +283,7 @@ class CartController extends Controller
             foreach ($items as $item) {
                 $product = Product::lockForUpdate()->find($item->product_id);
 
-                if (!$product || $product->stock < $item->quantity) {
+                if (! $product || $product->stock < $item->quantity) {
                     abort(409, 'Stok tidak mencukupi saat checkout.');
                 }
 
@@ -305,6 +305,6 @@ class CartController extends Controller
             return $transaction;
         });
 
-        return redirect()->route('toko.pesanan')->with('success', 'Pembelian berhasil dari keranjang. Total: Rp ' . number_format($transaction->total, 0, ',', '.'));
+        return redirect()->route('toko.pesanan')->with('success', 'Pembelian berhasil dari keranjang. Total: Rp '.number_format($transaction->total, 0, ',', '.'));
     }
 }

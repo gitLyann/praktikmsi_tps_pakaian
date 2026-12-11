@@ -11,16 +11,28 @@
         <div>
             <h3 class="mb-1"><i class="bi bi-person-badge me-2"></i>EIS Kinerja Staf</h3>
             <p class="text-muted mb-0 small">Integrasi TPS, OAS, dan DSS. Penjualan hanya transaksi <strong>completed</strong>.</p>
+            <p class="text-muted mb-0 small">
+                Data terakhir disinkronkan:
+                <strong>{{ $lastSyncedAt ? \Carbon\Carbon::parse($lastSyncedAt)->format('d/m/Y H:i') : 'belum pernah' }}</strong>
+            </p>
         </div>
-        <form method="GET" action="{{ route('admin.eis') }}" class="d-flex gap-2 align-items-center">
-            <label for="eisPeriod" class="small text-muted mb-0">Periode</label>
-            <select name="period" id="eisPeriod" class="form-select form-select-sm" style="width: auto">
-                @foreach($periods as $option)
-                    <option value="{{ $option }}" @selected($option === $period)>{{ $option }}</option>
-                @endforeach
-            </select>
-            <button class="btn btn-sm btn-primary">Terapkan</button>
-        </form>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <form method="GET" action="{{ route('admin.eis') }}" class="d-flex gap-2 align-items-center">
+                <label for="eisPeriod" class="small text-muted mb-0">Periode</label>
+                <select name="period" id="eisPeriod" class="form-select form-select-sm" style="width: auto">
+                    @foreach($periods as $option)
+                        <option value="{{ $option }}" @selected($option === $period)>{{ $option }}</option>
+                    @endforeach
+                </select>
+                <button class="btn btn-sm btn-primary">Terapkan</button>
+            </form>
+            <form method="POST" action="{{ route('admin.eis.sync') }}">
+                @csrf
+                <button class="btn btn-sm btn-outline-primary" type="submit">
+                    <i class="bi bi-arrow-repeat me-1"></i>Sinkronkan Sekarang
+                </button>
+            </form>
+        </div>
     </div>
 
     <div class="row g-3 mb-3">
@@ -29,6 +41,19 @@
         <x-ui.stat-card label="Staf Terbaik" :value="$overview['best_staff']['name'] ?? '-'" :note="($overview['best_staff']['score'] ?? null) !== null ? 'Skor Q '.number_format((float) $overview['best_staff']['score'], 4) : null" icon="bi bi-trophy" tone="warning" />
         <x-ui.stat-card label="Exception Terbuka" :value="$overview['open_exceptions']" icon="bi bi-exclamation-triangle" tone="danger" />
     </div>
+
+    @if(! $hasEisData)
+        <div class="alert alert-warning d-flex justify-content-between align-items-center gap-2 flex-wrap">
+            <div>
+                <strong>Database EIS belum berisi data.</strong>
+                <span class="small">Jalankan sinkronisasi agar dimensi staf dan fakta harian terisi.</span>
+            </div>
+            <form method="POST" action="{{ route('admin.eis.sync') }}" class="mb-0">
+                @csrf
+                <button class="btn btn-sm btn-primary" type="submit">Sinkronkan Sekarang</button>
+            </form>
+        </div>
+    @endif
 
     <div class="row g-3 mb-3">
         <div class="col-12 col-lg-8">

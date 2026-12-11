@@ -13,6 +13,7 @@ use App\Services\EisService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\View\View;
 
 class EisController extends Controller
@@ -33,18 +34,20 @@ class EisController extends Controller
             'activityMix' => $this->eis->activityMix($period),
             'exceptions' => $this->eis->exceptions($period),
             'criteria' => $this->eis->criteriaWithAhp(),
+            'lastSyncedAt' => $this->eis->lastSyncedAt(),
+            'hasEisData' => $this->eis->hasEisData(),
         ]);
     }
 
     public function detail(EisFilterRequest $request, int $employee): View
     {
-        $employeeModel = $this->eis->resolveEmployee($employee);
-        abort_unless($employeeModel !== null, 404);
+        $staff = $this->eis->resolveStaff($employee);
+        abort_unless($staff !== null, 404);
 
         $period = $this->eis->normalizePeriod($request->period());
         $this->ensureSnapshots($period);
 
-        return view('admin.eis-detail', array_merge($this->eis->staffDetail($employeeModel, $period), [
+        return view('admin.eis-detail', array_merge($this->eis->staffDetail($staff, $period), [
             'periods' => $this->periodOptions(),
         ]));
     }
@@ -69,7 +72,7 @@ class EisController extends Controller
     public function storeTarget(EisTargetRequest $request): JsonResponse|RedirectResponse
     {
         $validated = $request->validated();
-        abort_unless($this->eis->resolveEmployee((int) $validated['employee_id']) !== null, 404);
+        abort_unless($this->eis->resolveStaff((int) $validated['employee_id']) !== null, 404);
 
         StaffTarget::query()->updateOrCreate(
             ['employee_id' => $validated['employee_id'], 'period' => $validated['period']],
@@ -105,6 +108,13 @@ class EisController extends Controller
         return redirect()->back()->with('success', 'Bobot kriteria EIS diperbarui.');
     }
 
+    public function sync(): RedirectResponse
+    {
+        Artisan::call('eis:sync');
+
+        return redirect()->back()->with('success', 'Sinkronisasi EIS selesai.');
+    }
+
     public function resolveException(EisException $exception): JsonResponse|RedirectResponse
     {
         $this->eis->resolveException($exception);
@@ -118,6 +128,10 @@ class EisController extends Controller
 
     private function ensureSnapshots(string $period): void
     {
+        if (! $this->eis->hasEisData()) {
+            return;
+        }
+
         if (StaffPerformanceSnapshot::query()->where('period', $period)->doesntExist()) {
             $this->eis->buildSnapshots($period);
         }

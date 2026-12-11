@@ -53,12 +53,14 @@ class TransactionDetailSeeder extends Seeder
 
             if (! $transaction) {
                 $this->command?->warn("Transaksi ID {$transactionId} tidak ditemukan, dilewati.");
+
                 continue;
             }
 
             // Idempoten: jangan gandakan detail yang sudah ada.
             if (TransactionDetail::where('transaction_id', $transactionId)->exists()) {
                 $this->command?->info("Transaksi ID {$transactionId} sudah punya detail, dilewati.");
+
                 continue;
             }
 
@@ -69,6 +71,7 @@ class TransactionDetailSeeder extends Seeder
 
                 if (! $product) {
                     $this->command?->warn("Produk ID {$productId} tidak ditemukan, baris untuk transaksi {$transactionId} dilewati.");
+
                     continue;
                 }
 
@@ -85,11 +88,11 @@ class TransactionDetailSeeder extends Seeder
             }
 
             if ($jumlahItem === (float) $transaction->total) {
-                $this->command?->info("Transaksi ID {$transactionId}: detail cocok dengan total (Rp " . number_format($jumlahItem, 0, ',', '.') . ").");
+                $this->command?->info("Transaksi ID {$transactionId}: detail cocok dengan total (Rp ".number_format($jumlahItem, 0, ',', '.').').');
             } else {
                 $this->command?->warn(
-                    "Transaksi ID {$transactionId}: total detail Rp " . number_format($jumlahItem, 0, ',', '.')
-                    . ' berbeda dari transactions.total Rp ' . number_format((float) $transaction->total, 0, ',', '.')
+                    "Transaksi ID {$transactionId}: total detail Rp ".number_format($jumlahItem, 0, ',', '.')
+                    .' berbeda dari transactions.total Rp '.number_format((float) $transaction->total, 0, ',', '.')
                 );
             }
         }
