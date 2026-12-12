@@ -9,4 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Sinkronisasi ETL EIS (dim_staff + fact_staff_daily) dari database utama ke database EIS.
-Schedule::command('eis:sync')->dailyAt('01:00')->withoutOverlapping();
+Schedule::command('eis:sync')->everyFifteenMinutes()->withoutOverlapping();

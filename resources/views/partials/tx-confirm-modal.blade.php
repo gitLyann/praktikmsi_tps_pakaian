@@ -1,5 +1,5 @@
 {{-- Modal konfirmasi transaksi (dipakai bersama daftar & detail transaksi staf). --}}
-<div class="lm-confirm-modal" id="txConfirmModal" aria-hidden="true">
+<div class="lm-confirm-modal" id="txConfirmModal" aria-hidden="true" hidden>
     <div class="lm-confirm-backdrop" data-tx-confirm-close></div>
     <div class="lm-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="txConfirmTitle">
         <div class="lm-confirm-head">
@@ -85,6 +85,7 @@
                         reasonWrap.hidden = true;
                     }
 
+                    modal.hidden = false;
                     modal.classList.add('is-open');
                     modal.setAttribute('aria-hidden', 'false');
                     document.body.classList.add('lm-modal-open');
@@ -100,6 +101,7 @@
                 function closeModal() {
                     modal.classList.remove('is-open');
                     modal.setAttribute('aria-hidden', 'true');
+                    modal.hidden = true;
                     document.body.classList.remove('lm-modal-open');
                     activeForm = null;
                     if (lastFocus && typeof lastFocus.focus === 'function') {

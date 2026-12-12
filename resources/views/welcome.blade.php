@@ -552,13 +552,13 @@ dialog input.err{border-color:#b85450}
     </label>
     <button class="btn dark" type="submit" id="submitBtn" style="width:100%;justify-content:center">Login</button>
     <div class="msg" id="msg"></div>
-    <div id="demoLoginWrap">
-      @if(config('demo.enabled'))
-        <div class="lm-demo-sep"><span>atau</span></div>
-      @endif
-      @include('partials.demo-login-panel', ['compact' => true])
-    </div>
   </form>
+  <div id="demoLoginWrap">
+    @if(config('demo.enabled'))
+      <div class="lm-demo-sep"><span>atau</span></div>
+    @endif
+    @include('partials.demo-login-panel', ['compact' => true])
+  </div>
 </dialog>
 <div class="toast" id="toast"></div>
 

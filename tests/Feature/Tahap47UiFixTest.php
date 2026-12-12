@@ -25,7 +25,10 @@ class Tahap47UiFixTest extends TestCase
         $response->assertDontSee('confirm(', false);
         $response->assertDontSee('onsubmit="confirm', false);
         $response->assertSee('data-tx-confirm-form', false);
-        $response->assertSee('txConfirmModal', false);
+        $response->assertSee('id="txConfirmModal"', false);
+        $response->assertSee('class="lm-confirm-modal"', false);
+        $response->assertSee('lm-confirm-backdrop', false);
+        $response->assertSee('hidden', false);
     }
 
     public function test_staff_transaksi_detail_page_has_no_browser_confirm(): void
@@ -149,6 +152,13 @@ class Tahap47UiFixTest extends TestCase
         $this->assertStringContainsString('Sebelumnya', $html);
         $this->assertStringContainsString('Berikutnya', $html);
         $this->assertStringContainsString('lm-page-btn is-active', $html);
+
+        // CSS kelas pagination/modal harus ada di CSS yang dimuat layout staf (la-mamora.css).
+        $layoutCss = file_get_contents(public_path('css/la-mamora.css'));
+        $this->assertStringContainsString('.lm-pagination', $layoutCss);
+        $this->assertStringContainsString('.lm-page-btn', $layoutCss);
+        $this->assertStringContainsString('.lm-confirm-modal', $layoutCss);
+        $this->assertStringContainsString('.lm-confirm-modal.is-open', $layoutCss);
     }
 
     public function test_demo_login_panel_visible_on_login_and_home_when_enabled_and_hidden_when_off(): void
