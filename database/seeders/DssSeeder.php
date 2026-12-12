@@ -59,7 +59,7 @@ class DssSeeder extends Seeder
             'name' => 'Textile Solo Mandiri',
             'contact_name' => 'Rina Wulandari',
             'phone' => '0821-3344-5566',
-            'email' => 'admin@solo-mandiri.test',
+            'email' => 'manager@solo-mandiri.test',
             'address' => 'Jl. Slamet Riyadi No. 201',
             'city' => 'Solo',
             'lead_time_days' => 4,

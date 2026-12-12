@@ -32,12 +32,13 @@ class EisController extends Controller
             'period' => $period,
             'target' => null,
             'snapshot' => null,
+            'live_metrics' => null,
+            'is_current_period' => $period === now()->format('Y-m'),
             'transactions' => collect(),
             'restocks' => collect(),
             'activity_logs' => collect(),
             'exceptions' => collect(),
             'trend' => ['labels' => [], 'datasets' => []],
-            'last_synced_at' => $this->eis->lastSyncedAt()?->toDateTimeString(),
         ];
 
         return view('staff.eis-kinerja-saya', array_merge($detail, [
@@ -45,7 +46,7 @@ class EisController extends Controller
             'periods' => $this->periodOptions(),
             'activityMix' => $staff ? $this->eis->myActivityMix($staff, $period) : ['labels' => [], 'data' => []],
             'hasEisData' => $this->eis->hasEisData(),
-            'staffProfile' => $staff,
+            'last_synced_at' => $this->eis->lastSyncedAt()?->toIso8601String(),
         ]));
     }
 

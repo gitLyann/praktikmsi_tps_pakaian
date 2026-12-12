@@ -552,6 +552,12 @@ dialog input.err{border-color:#b85450}
     </label>
     <button class="btn dark" type="submit" id="submitBtn" style="width:100%;justify-content:center">Login</button>
     <div class="msg" id="msg"></div>
+    <div id="demoLoginWrap">
+      @if(config('demo.enabled'))
+        <div class="lm-demo-sep"><span>atau</span></div>
+      @endif
+      @include('partials.demo-login-panel', ['compact' => true])
+    </div>
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
@@ -575,6 +581,7 @@ function setTab(t){
   $("#submitBtn").textContent=reg?"Buat akun":"Login";
   $("#authForm").action=reg?"{{ route('register') }}":"{{ route('login') }}";
   $("#tabField").value=t; $("#msg").textContent="";
+  const demoWrap=$("#demoLoginWrap"); if(demoWrap) demoWrap.hidden=reg;
 }
 $$("[data-auth]").forEach(b=>b.addEventListener("click",()=>{setTab(b.dataset.auth); if(dlg && !dlg.open) dlg.showModal(); $("#menu").classList.remove("open");}));
 $$(".seg button").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));

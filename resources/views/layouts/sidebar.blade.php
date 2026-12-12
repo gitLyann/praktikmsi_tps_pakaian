@@ -22,7 +22,7 @@
     </a>
     <div class="d-flex align-items-center gap-2 mt-2">
         <x-ui.avatar :name="Auth::user()->name" size="sm" />
-        <span class="badge ui-badge bg-primary">{{ ucfirst(Auth::user()->role ?? 'user') }}</span>
+        <span class="badge ui-badge bg-primary">{{ Auth::user()->role_label }}</span>
     </div>
 </div>
 
@@ -121,7 +121,7 @@
         @else
             <span class="nav-link disabled text-muted" aria-disabled="true">
                 <i class="bi bi-speedometer"></i> Dashboard Eksekutif
-                <span class="badge bg-secondary ms-auto">Admin</span>
+                <span class="badge bg-secondary ms-auto">Manager</span>
             </span>
         @endif
     </div>

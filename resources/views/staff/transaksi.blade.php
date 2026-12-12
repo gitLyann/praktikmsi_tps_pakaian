@@ -80,16 +80,16 @@
                                 </a>
                                 @if(auth()->user()?->role === 'staff')
                                     @if($transaction->status === \App\Models\Transaction::STATUS_PENDING)
-                                        <form method="POST" action="{{ route('staff.transaksi.confirm', $transaction) }}" class="d-inline">
+                                        <form method="POST" action="{{ route('staff.transaksi.confirm', $transaction) }}" class="d-inline" data-tx-confirm-form data-tx-action="confirm" data-tx-id="{{ $transaction->id }}" data-tx-customer="{{ $transaction->customer->name ?? 'Pelanggan' }}" data-tx-total="Rp {{ number_format((float) $transaction->total, 0, ',', '.') }}">
                                             @csrf
-                                            <button type="submit" class="btn btn-success btn-sm mb-1" onclick="return confirm('Konfirmasi transaksi #{{ $transaction->id }}?')">
+                                            <button type="button" class="btn btn-success btn-sm mb-1" data-tx-confirm-trigger>
                                                 <i class="bi bi-check2-circle me-1"></i>Konfirmasi
                                             </button>
                                         </form>
                                     @elseif($transaction->status === \App\Models\Transaction::STATUS_PROCESSING)
-                                        <form method="POST" action="{{ route('staff.transaksi.complete', $transaction) }}" class="d-inline">
+                                        <form method="POST" action="{{ route('staff.transaksi.complete', $transaction) }}" class="d-inline" data-tx-confirm-form data-tx-action="complete" data-tx-id="{{ $transaction->id }}" data-tx-customer="{{ $transaction->customer->name ?? 'Pelanggan' }}" data-tx-total="Rp {{ number_format((float) $transaction->total, 0, ',', '.') }}">
                                             @csrf
-                                            <button type="submit" class="btn btn-primary btn-sm mb-1" onclick="return confirm('Tandai transaksi #{{ $transaction->id }} selesai?')">
+                                            <button type="button" class="btn btn-primary btn-sm mb-1" data-tx-confirm-trigger>
                                                 <i class="bi bi-bag-check me-1"></i>Selesaikan
                                             </button>
                                         </form>
@@ -111,4 +111,5 @@
         </div>
     </div>
 </div>
+@include('partials.tx-confirm-modal')
 @endsection

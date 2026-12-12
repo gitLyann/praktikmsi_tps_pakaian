@@ -218,7 +218,135 @@ class EisService
         $detail = $this->staffDetail($staff, $period);
         unset($detail['employee']);
 
+        $period = $this->normalizePeriod($period);
+        $employee = $this->mainEmployeeForStaff($staff);
+        $metrics = $this->metricsForStaff($staff, $employee, $period);
+        $snapshot = $detail['snapshot'] ?? null;
+        $isCurrent = $period === now()->format('Y-m');
+
+        if ($isCurrent) {
+            $fact = ['transactions_count' => (int) $metrics['transactions_count'], 'total_sales' => (float) $metrics['total_sales']];
+            try {
+                if (Schema::connection('eis')->hasTable('fact_staff_daily')) {
+                    $fact = $this->syncFactStaffDailyFor($employee, $period);
+                }
+            } catch (\Throwable $e) {
+                // fallback to live main-DB metrics
+            }
+            $totalSales = (float) ($fact['total_sales'] ?? $metrics['total_sales']);
+            $transactionCount = (int) ($fact['transactions_count'] ?? $metrics['transactions_count']);
+            $detail['live_metrics'] = [
+                'transactions_count' => $transactionCount,
+                'total_sales' => $totalSales,
+                'target_achievement' => $this->targetAchievementFor($staff, $period, $totalSales, $transactionCount),
+                'pending_count' => (int) $metrics['pending_count'],
+                'processing_count' => (int) $metrics['processing_count'],
+                'cancelled_count' => (int) $metrics['cancelled_count'],
+                'rank' => $snapshot?->rank,
+                'performance_score' => $snapshot?->performance_score,
+                'status' => $snapshot?->status,
+            ];
+        } else {
+            $detail['live_metrics'] = [
+                'transactions_count' => (int) ($snapshot?->transactions_count ?? $metrics['transactions_count']),
+                'total_sales' => (float) ($snapshot?->total_sales ?? $metrics['total_sales']),
+                'target_achievement' => (float) ($snapshot?->target_achievement ?? $metrics['target_achievement'] ?? 0),
+                'pending_count' => (int) $metrics['pending_count'],
+                'processing_count' => (int) $metrics['processing_count'],
+                'cancelled_count' => (int) $metrics['cancelled_count'],
+                'rank' => $snapshot?->rank,
+                'performance_score' => $snapshot?->performance_score,
+                'status' => $snapshot?->status,
+            ];
+        }
+
+        $detail['is_current_period'] = $isCurrent;
+
         return $detail;
+    }
+
+    private function targetAchievementFor(DimStaff $staff, string $period, float $totalSales, int $transactionCount): float
+    {
+        $target = StaffTarget::query()->where('employee_id', $staff->id)->where('period', $period)->first();
+        $salesTarget = (float) ($target?->sales_target ?? 0);
+        $transactionTarget = (int) ($target?->transaction_target ?? 0);
+
+        $achievement = $salesTarget > 0
+            ? ($totalSales / $salesTarget) * 100
+            : ($transactionTarget > 0 ? ($transactionCount / $transactionTarget) * 100 : 0);
+
+        return round($achievement, 2);
+    }
+
+    /**
+     * Perbarui fact_staff_daily untuk satu staf & periode (idempotent).
+     * Membuat Kinerja Saya/ringkasan periode berjalan real-time tanpa eis:sync.
+     *
+     * @return array{transactions_count:int,total_sales:float}
+     */
+    public function syncFactStaffDailyFor(?Employee $employee, string $period): array
+    {
+        $period = $this->normalizePeriod($period);
+        if (! $employee) {
+            return ['transactions_count' => 0, 'total_sales' => 0.0];
+        }
+
+        [$start, $end] = $this->periodBounds($period);
+
+        $txRows = $this->completedTransactionQuery($employee)
+            ->whereBetween('date', [$start, $end])
+            ->selectRaw('DATE(date) as tanggal, COUNT(*) as transaksi_dilayani, SUM(total) as omzet_dilayani')
+            ->groupByRaw('DATE(date)')
+            ->get();
+
+        $restockRows = RestockRequest::query()
+            ->where('employee_id', $employee->id)
+            ->whereBetween('created_at', [$start, $end])
+            ->selectRaw("DATE(created_at) as tanggal, COUNT(*) as restock_diajukan, SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as restock_disetujui")
+            ->groupByRaw('DATE(created_at)')
+            ->get();
+
+        $dates = collect($txRows->pluck('tanggal')->all())
+            ->merge($restockRows->pluck('tanggal')->all())
+            ->filter(fn ($value) => $this->isParseableDate($value))
+            ->map(fn ($value) => Carbon::parse((string) $value)->toDateString())
+            ->unique()
+            ->values();
+
+        $totalSales = 0.0;
+        $transactionCount = 0;
+
+        foreach ($dates as $tanggalKey) {
+            $tx = $txRows->first(fn ($r) => $this->sameDate($r->tanggal ?? null, $tanggalKey));
+            $rs = $restockRows->first(fn ($r) => $this->sameDate($r->tanggal ?? null, $tanggalKey));
+
+            $payload = [
+                'transaksi_dilayani' => (int) ($tx->transaksi_dilayani ?? 0),
+                'restock_diajukan' => (int) ($rs->restock_diajukan ?? 0),
+                'restock_disetujui' => (int) ($rs->restock_disetujui ?? 0),
+                'omzet_dilayani' => (float) ($tx->omzet_dilayani ?? 0),
+            ];
+            $totalSales += $payload['omzet_dilayani'];
+            $transactionCount += $payload['transaksi_dilayani'];
+
+            $existing = FactStaffDaily::query()
+                ->where('staff_id', $employee->id)
+                ->whereDate('tanggal', $tanggalKey)
+                ->first();
+
+            if ($existing) {
+                $existing->fill($payload)->save();
+            } else {
+                FactStaffDaily::query()->create(array_merge([
+                    'tanggal' => $tanggalKey,
+                    'staff_id' => $employee->id,
+                ], $payload));
+            }
+        }
+
+        $this->syncStaffDimension();
+
+        return ['transactions_count' => $transactionCount, 'total_sales' => round($totalSales, 2)];
     }
 
     /**
@@ -822,6 +950,20 @@ class EisService
         $transactions = $employee ? $this->transactionRows($employee, $period) : collect();
         $totalSales = (float) $transactions->sum('total');
         $transactionCount = $transactions->count();
+        $pendingCount = 0;
+        $processingCount = 0;
+        if ($employee) {
+            $pendingCount = Transaction::query()
+                ->where('status', Transaction::STATUS_PENDING)
+                ->where('employee_id', $this->logger->transactionEmployeeValue($employee))
+                ->whereBetween('created_at', [$start, $end])
+                ->count();
+            $processingCount = Transaction::query()
+                ->where('status', Transaction::STATUS_PROCESSING)
+                ->where('employee_id', $this->logger->transactionEmployeeValue($employee))
+                ->whereBetween('created_at', [$start, $end])
+                ->count();
+        }
 
         $restocks = RestockRequest::query()
             ->where('employee_id', $staff->id)
@@ -886,6 +1028,8 @@ class EisService
             'avg_response_hours' => round((float) $responseHours, 2),
             'has_recent_activity' => $hasRecentActivity,
             'cancelled_count' => (int) $cancelledCount,
+            'pending_count' => (int) $pendingCount,
+            'processing_count' => (int) $processingCount,
         ];
     }
 

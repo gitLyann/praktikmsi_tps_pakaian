@@ -177,7 +177,7 @@
                     </x-ui.chip>
                     <x-ui.chip>
                         <i class="bi bi-person-circle"></i>
-                        {{ ucfirst(Auth::user()->role ?? 'user') }}
+                        {{ Auth::user()->role_label }}
                     </x-ui.chip>
                 </div>
             </header>

@@ -111,7 +111,7 @@
                 </div>
                 <div class="card-body">
                     <p class="text-muted small mb-3">
-                        Bobot diinput langsung oleh admin (total 100%). Metode SAW menormalisasi matriks keputusan lalu menjumlahkan
+                        Bobot diinput langsung oleh manager (total 100%). Metode SAW menormalisasi matriks keputusan lalu menjumlahkan
                         bobot x nilai ternormalisasi untuk menghasilkan skor preferensi V.
                     </p>
                     <div class="lm-metric-row mb-3">
@@ -268,7 +268,7 @@
                     </div>
 
                     @if(($saw['scores'] ?? []) === [])
-                        <x-ui.empty-state icon="bi bi-clipboard-data" title="Belum ada skor pemasok" description="Isi skor penilaian pemasok (menu DSS Kasir/admin) agar perhitungan SAW bisa ditampilkan." />
+                        <x-ui.empty-state icon="bi bi-clipboard-data" title="Belum ada skor pemasok" description="Isi skor penilaian pemasok (menu DSS Staf/Manager) agar perhitungan SAW bisa ditampilkan." />
                     @else
                         <h6 class="fw-bold mb-2">1. Matriks Keputusan (X)</h6>
                         <div class="lm-table-wrap mb-4">

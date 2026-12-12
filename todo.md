@@ -462,3 +462,10 @@
 - [x] `DemoTransactionSeeder` idempoten (±40 tx/60 hari, semua staf, campuran status, employee_id terisi untuk processing/completed/cancelled, stok tidak minus, tidak dipanggil otomatis)
 - [x] Test: `TransactionConfirmationFlowTest` + `DemoTransactionSeederTest`; full suite `215 passed (1102 assertions)`; baseline 207 -> +8 (0 failed)
 - [ ] Manual (DB nyata, TIDAK dijalankan agent): `php artisan migrate --force`; `php artisan db:seed --class=DemoTransactionSeeder`; `php artisan eis:sync --fresh` (opsional `eis:snapshot`); verifikasi browser staff/admin/pelanggan & ringkasan EIS tidak 0
+
+### Phase 55 (Tahap 4.6 - Label Manager + Login Demo 1 Klik)
+- [x] `config/roles.php` + accessor `User::role_label` (admin tampil sebagai "Manager"); teks tampilan Admin/Administrator diganti di topbar/sidebar/pengaturan/badge/copy DSS/EIS (URL/route name/role DB tetap `admin`)
+- [x] Akun admin demo direname via command `users:rename-admin-demo` (--dry-run, idempoten) ke `manager@lamamora.test` / "Manager La Mamora" (role tetap admin); seeder contoh `DssSeeder` email disesuaikan; command TIDAK dijalankan
+- [x] Login demo 1 klik: `config/demo.php` + `.env.example` (default off, password dari env), `DemoUserSeeder` idempoten (updateOrCreate, password hash env, staf demo + Employee), route POST `/demo-login/{role}` + controller (404 saat disabled/role invalid), panel login 3 tombol (POST+CSRF, tanpa password di HTML), CSS token `--lm-*` terang/gelap
+- [x] Test: `DemoLoginAndManagerLabelTest` (8 test) lolos; full suite `223 passed (1155 assertions)` (baseline 215, +8, 0 failed)
+- [ ] Manual (DB nyata, TIDAK dijalankan agent): set `.env` `APP_DEMO_LOGIN=true` + `DEMO_PASSWORD=...`; jalankan `php artisan users:rename-admin-demo --dry-run` lalu `php artisan users:rename-admin-demo`; jalankan `php artisan db:seed --class=DemoUserSeeder`; verifikasi login demo 3 peran + tampilan "Manager" di browser

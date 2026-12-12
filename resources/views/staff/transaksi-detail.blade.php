@@ -71,27 +71,27 @@
                         <hr>
                         <div class="d-flex flex-column gap-2">
                             @if($transaction->status === \App\Models\Transaction::STATUS_PENDING)
-                                <form method="POST" action="{{ route('staff.transaksi.confirm', $transaction) }}">
+                                <form method="POST" action="{{ route('staff.transaksi.confirm', $transaction) }}" data-tx-confirm-form data-tx-action="confirm" data-tx-id="{{ $transaction->id }}" data-tx-customer="{{ $transaction->customer->name ?? '-' }}" data-tx-total="Rp {{ number_format((float) $transaction->total, 0, ',', '.') }}">
                                     @csrf
-                                    <button type="submit" class="btn btn-success w-100" onclick="return confirm('Konfirmasi transaksi ini?')">
+                                    <button type="button" class="btn btn-success w-100" data-tx-confirm-trigger>
                                         <i class="bi bi-check2-circle me-1"></i>Konfirmasi Pesanan
                                     </button>
                                 </form>
                             @elseif($transaction->status === \App\Models\Transaction::STATUS_PROCESSING)
-                                <form method="POST" action="{{ route('staff.transaksi.complete', $transaction) }}">
+                                <form method="POST" action="{{ route('staff.transaksi.complete', $transaction) }}" data-tx-confirm-form data-tx-action="complete" data-tx-id="{{ $transaction->id }}" data-tx-customer="{{ $transaction->customer->name ?? '-' }}" data-tx-total="Rp {{ number_format((float) $transaction->total, 0, ',', '.') }}">
                                     @csrf
-                                    <button type="submit" class="btn btn-primary w-100" onclick="return confirm('Tandai transaksi ini selesai?')">
+                                    <button type="button" class="btn btn-primary w-100" data-tx-confirm-trigger>
                                         <i class="bi bi-bag-check me-1"></i>Selesaikan Pesanan
                                     </button>
                                 </form>
                             @endif
 
                             @if(in_array($transaction->status, [\App\Models\Transaction::STATUS_PENDING, \App\Models\Transaction::STATUS_PROCESSING], true))
-                                <form method="POST" action="{{ route('staff.transaksi.cancel', $transaction) }}" class="border rounded p-2 bg-light">
+                                <form method="POST" action="{{ route('staff.transaksi.cancel', $transaction) }}" class="border rounded p-2 bg-light" data-tx-confirm-form data-tx-action="cancel" data-tx-id="{{ $transaction->id }}" data-tx-customer="{{ $transaction->customer->name ?? '-' }}" data-tx-total="Rp {{ number_format((float) $transaction->total, 0, ',', '.') }}">
                                     @csrf
                                     <label class="form-label small fw-semibold mb-1">Batalkan pesanan</label>
-                                    <input type="text" name="cancel_reason" class="form-control form-control-sm mb-2" placeholder="Alasan pembatalan (wajib)" required maxlength="255" value="{{ old('cancel_reason') }}">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm w-100" onclick="return confirm('Batalkan transaksi ini? Stok akan dikembalikan.')">
+                                    <p class="small text-muted mb-2">Alasan pembatalan akan diminta saat konfirmasi.</p>
+                                    <button type="button" class="btn btn-outline-danger btn-sm w-100" data-tx-confirm-trigger>
                                         <i class="bi bi-x-circle me-1"></i>Batalkan
                                     </button>
                                 </form>
@@ -161,4 +161,5 @@
         </div>
     </div>
 </div>
+@include('partials.tx-confirm-modal')
 @endsection

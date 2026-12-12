@@ -10,7 +10,8 @@
     <div>
         <h3 class="mb-1"><i class="bi bi-person-lines-fill me-2"></i>Kinerja Saya</h3>
         <p class="text-muted mb-0 small">Data kinerja periode {{ $period }}. Hanya aktivitas akun Anda yang ditampilkan. Peringkat dihitung dengan metode <strong>SAW</strong> (skor V).</p>
-        <p class="text-muted mb-0 small">Data terakhir disinkronkan: <strong>{{ !empty($last_synced_at) ? \Carbon\Carbon::parse($last_synced_at)->format('d/m/Y H:i') : 'belum pernah' }}</strong></p>
+        <p class="text-muted mb-0 small">Omzet & jumlah transaksi dihitung dari transaksi berstatus <strong>Selesai</strong>.</p>
+        <p class="text-muted mb-0 small">Data terakhir disinkronkan: <strong>{{ !empty($last_synced_at) ? \Carbon\Carbon::parse($last_synced_at)->format('d/m/Y H:i') : 'belum pernah' }}</strong>@if($is_current_period ?? false) <span class="badge bg-light text-secondary border ms-1">periode berjalan: nilai dihitung real-time</span>@endif</p>
     </div>
     <form method="GET" action="{{ route('staff.eis.index') }}" class="d-flex gap-2 align-items-center">
         <label for="eisStaffPeriod" class="small text-muted mb-0">Periode</label>
@@ -26,15 +27,21 @@
 @if(! ($hasEisData ?? false))
     <div class="alert alert-warning">
         <strong>Database EIS belum berisi data.</strong>
-        <span class="small">Minta admin menekan "Sinkronkan Sekarang" di halaman EIS admin.</span>
+        <span class="small">Minta manager menekan "Sinkronkan Sekarang" di halaman EIS Manager.</span>
     </div>
 @endif
 
+@php($live = $live_metrics ?? [])
 <div class="row g-3 mb-3">
-    <x-ui.stat-card label="Omzet Saya" :value="'Rp '.number_format((float) ($snapshot?->total_sales ?? 0), 0, ',', '.')" icon="bi bi-cash-stack" tone="primary" />
-    <x-ui.stat-card label="Transaksi" :value="$snapshot?->transactions_count ?? 0" icon="bi bi-receipt" tone="success" />
-    <x-ui.stat-card label="Capaian Target" :value="number_format((float) ($snapshot?->target_achievement ?? 0), 2).'%'" :note="$target ? 'Target Rp '.number_format((float) $target->sales_target, 0, ',', '.') : 'Target belum ditetapkan'" icon="bi bi-bullseye" tone="warning" />
-    <x-ui.stat-card label="Peringkat" :value="$snapshot?->rank ?? '-'" :note="$snapshot?->performance_score !== null ? 'Skor V (SAW) '.number_format((float) $snapshot->performance_score, 4) : null" icon="bi bi-trophy" tone="danger" />
+    <x-ui.stat-card label="Omzet Saya" :value="'Rp '.number_format((float) ($live['total_sales'] ?? $snapshot?->total_sales ?? 0), 0, ',', '.')" icon="bi bi-cash-stack" tone="primary" :note="'Dari transaksi selesai'" />
+    <x-ui.stat-card label="Transaksi Selesai" :value="$live['transactions_count'] ?? $snapshot?->transactions_count ?? 0" icon="bi bi-receipt" tone="success" />
+    <x-ui.stat-card label="Capaian Target" :value="number_format((float) ($live['target_achievement'] ?? $snapshot?->target_achievement ?? 0), 2).'%'" :note="$target ? 'Target Rp '.number_format((float) $target->sales_target, 0, ',', '.') : 'Target belum ditetapkan'" icon="bi bi-bullseye" tone="warning" />
+    <x-ui.stat-card label="Peringkat" :value="$live['rank'] ?? $snapshot?->rank ?? '-'" :note="($live['performance_score'] ?? $snapshot?->performance_score) !== null ? 'Skor V (SAW) '.number_format((float) ($live['performance_score'] ?? $snapshot?->performance_score), 4) : 'Peringkat dari snapshot EIS'" icon="bi bi-trophy" tone="danger" />
+</div>
+
+<div class="row g-3 mb-3">
+    <x-ui.stat-card label="Diproses (belum selesai)" :value="$live['processing_count'] ?? 0" icon="bi bi-hourglass-split" tone="info" :note="'Sudah dikonfirmasi, belum dihitung omzet'" />
+    <x-ui.stat-card label="Menunggu Konfirmasi" :value="$live['pending_count'] ?? 0" icon="bi bi-clock-history" tone="secondary" :note="'Pesanan masuk, perlu dikonfirmasi'" />
 </div>
 
 <div class="row g-3 mb-3">

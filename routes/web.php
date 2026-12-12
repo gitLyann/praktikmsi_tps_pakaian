@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\EsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\ChatbotController;
+use App\Http\Controllers\DemoLoginController;
 use App\Http\Controllers\DssAnalysisController;
 use App\Http\Controllers\DssScoreController;
 use App\Http\Controllers\DssSupplierController;
@@ -25,6 +26,9 @@ Route::get('/', LandingController::class)->name('landing');
 // Route Auth
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/demo-login/{role}', [DemoLoginController::class, 'login'])
+    ->whereIn('role', ['pelanggan', 'staff', 'manager'])
+    ->name('demo.login');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::get('/register', [AuthController::class, 'showRegisterForm'])->name('register');

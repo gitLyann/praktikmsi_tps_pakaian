@@ -1,5 +1,5 @@
-{{-- Shared Riwayat Stok UI (admin dashboard section / staff page).
-     $auditTrail: Collection<RestockRequest>. $canMutate: bool (admin only, default false). --}}
+{{-- Shared Riwayat Stok UI (dashboard manager section / staff page).
+     $auditTrail: Collection<RestockRequest>. $canMutate: bool (manager/admin only, default false). --}}
 @php $canMutate = $canMutate ?? false; @endphp
 <div class="card shadow-sm border-0">
     <div class="card-header bg-dark text-white fw-bold d-flex justify-content-between align-items-center">

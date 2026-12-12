@@ -9,6 +9,7 @@ use App\Observers\EisActivityObserver;
 use App\Observers\EisRestockObserver;
 use App\Observers\EisSupplierScoreObserver;
 use App\View\Composers\CustomerContextComposer;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -27,6 +28,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Paginator::defaultView('pagination::bootstrap-5');
+        Paginator::defaultSimpleView('pagination::bootstrap-5');
+
         // Badge jumlah item keranjang dan penanda role dipakai bersama oleh
         // seluruh halaman toko. Blade merender halaman anak lebih dulu dari
         // layout, jadi keduanya perlu terdaftar.

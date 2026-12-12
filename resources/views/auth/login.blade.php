@@ -38,6 +38,8 @@
             Belum punya akun? <a href="{{ route('register') }}">Daftar di sini</a>
         </p>
 
+        @include('partials.demo-login-panel')
+
         <div class="lm-auth-back">
             <a href="{{ route('landing') }}">â† Kembali ke halaman utama</a>
         </div>

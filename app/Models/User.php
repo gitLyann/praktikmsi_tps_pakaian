@@ -53,4 +53,11 @@ class User extends Authenticatable
     {
         return $this->hasMany(Cart::class);
     }
+
+    public function getRoleLabelAttribute(): string
+    {
+        $role = (string) ($this->role ?? '');
+
+        return (string) (config('roles.labels.'.$role) ?? ucfirst($role !== '' ? $role : 'user'));
+    }
 }

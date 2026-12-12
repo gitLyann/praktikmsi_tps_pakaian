@@ -12,7 +12,7 @@
             <p class="text-muted mb-0">Informasi akun dan keamanan sesi Anda.</p>
         </div>
         <span class="badge bg-primary bg-opacity-10 text-primary">
-            <i class="bi bi-person-circle me-1"></i>{{ ucfirst($user->role ?? 'user') }}
+            <i class="bi bi-person-circle me-1"></i>{{ $user->role_label }}
         </span>
     </div>
 
@@ -37,7 +37,7 @@
                     </li>
                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                         <span class="text-muted">Role</span>
-                        <span class="badge bg-primary bg-opacity-10 text-primary">{{ ucfirst($user->role ?? 'user') }}</span>
+                        <span class="badge bg-primary bg-opacity-10 text-primary">{{ $user->role_label }}</span>
                     </li>
                 </ul>
             </x-ui.card>
