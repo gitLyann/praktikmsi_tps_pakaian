@@ -30,7 +30,7 @@
                 <label for="status" class="form-label small text-muted mb-1">Status</label>
                 <select id="status" name="status" class="form-select">
                     <option value="">Semua status</option>
-                    @foreach(['pending' => 'Pending', 'selesai' => 'Selesai', 'dibatalkan' => 'Dibatalkan'] as $value => $label)
+                    @foreach(($statusOptions ?? \App\Models\Transaction::STATUS_LABELS) as $value => $label)
                         <option value="{{ $value }}" @selected(($filters['status'] ?? '') === $value)>{{ $label }}</option>
                     @endforeach
                 </select>
@@ -62,17 +62,39 @@
                             <td class="text-end">Rp {{ number_format((float) $transaction->total, 0, ',', '.') }}</td>
                             <td>{{ $transaction->payment_method_label ?? '-' }}</td>
                             <td class="text-center">
-                                @php
-                                    $status = $transaction->status;
-                                    $badge = $status === 'selesai' ? 'bg-success' : ($status === 'pending' ? 'bg-warning text-dark' : 'bg-danger');
-                                @endphp
-                                <span class="badge {{ $badge }}">{{ ucfirst($status ?? '-') }}</span>
+                                @php($st = $transaction->status)
+                                @if($st === \App\Models\Transaction::STATUS_COMPLETED)
+                                    <span class="badge bg-success">Selesai</span>
+                                @elseif($st === \App\Models\Transaction::STATUS_CANCELLED)
+                                    <span class="badge bg-danger">Dibatalkan</span>
+                                @elseif($st === \App\Models\Transaction::STATUS_PROCESSING)
+                                    <span class="badge bg-primary">Diproses</span>
+                                @else
+                                    <span class="badge bg-warning text-dark">Menunggu konfirmasi</span>
+                                @endif
                             </td>
                             <td class="text-center">{{ $transaction->details_count }}</td>
-                            <td class="text-center">
-                                <a href="{{ route('staff.transaksi.show', $transaction) }}" class="btn btn-outline-primary btn-sm">
+                            <td class="text-center text-nowrap">
+                                <a href="{{ route('staff.transaksi.show', $transaction) }}" class="btn btn-outline-primary btn-sm mb-1">
                                     <i class="bi bi-eye me-1"></i>Detail
                                 </a>
+                                @if(auth()->user()?->role === 'staff')
+                                    @if($transaction->status === \App\Models\Transaction::STATUS_PENDING)
+                                        <form method="POST" action="{{ route('staff.transaksi.confirm', $transaction) }}" class="d-inline">
+                                            @csrf
+                                            <button type="submit" class="btn btn-success btn-sm mb-1" onclick="return confirm('Konfirmasi transaksi #{{ $transaction->id }}?')">
+                                                <i class="bi bi-check2-circle me-1"></i>Konfirmasi
+                                            </button>
+                                        </form>
+                                    @elseif($transaction->status === \App\Models\Transaction::STATUS_PROCESSING)
+                                        <form method="POST" action="{{ route('staff.transaksi.complete', $transaction) }}" class="d-inline">
+                                            @csrf
+                                            <button type="submit" class="btn btn-primary btn-sm mb-1" onclick="return confirm('Tandai transaksi #{{ $transaction->id }} selesai?')">
+                                                <i class="bi bi-bag-check me-1"></i>Selesaikan
+                                            </button>
+                                        </form>
+                                    @endif
+                                @endif
                             </td>
                         </tr>
                     @empty

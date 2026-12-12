@@ -1076,8 +1076,10 @@ Permintaan: fondasi data DSS untuk AHP (pembobotan kriteria), VIKOR (peringkat p
 - Grouping tanggal via Carbon/PHP (DATE() aman sqlite/MySQL, tanpa DATE_FORMAT/strftime); omzet hanya 	ransactions.status='completed'; query agregat.
 
 ## 2026-11-06 - Phase 42: ES (FASE C) Dashboard Eksekutif
-- Route /admin/es + sidebar admin grup ES "Dashboard Eksekutif" (esources/views/layouts/sidebar.blade.php).
-- esources/views/admin/es.blade.php: filter segmented + rentang tanggal (fetch JSON, tanpa reload penuh), 6 kartu KPI (omzet+panah/persen, transaksi, produk terlaris, stok kritis, restock pending, supplier terbaik).
+- Route /admin/es + sidebar admin grup ES "Dashboard Eksekutif" (
+esources/views/layouts/sidebar.blade.php).
+- 
+esources/views/admin/es.blade.php: filter segmented + rentang tanggal (fetch JSON, tanpa reload penuh), 6 kartu KPI (omzet+panah/persen, transaksi, produk terlaris, stok kritis, restock pending, supplier terbaik).
 - 7 grafik Chart.js 4.4.4 (jsdelivr, versi dipin): garis omzet, batang kategori, batang horizontal 5 produk terlaris, pai metode, donat status, batang stok vs ROP, batang skor Q supplier. Warna token tema; re-render saat lm:themechange; loading/empty; responsif; error tampil di kartu/grafik.
 
 ## 2026-11-06 - Phase 43: ES (FASE D) Peringatan, Target, Integrasi
@@ -1088,8 +1090,10 @@ Permintaan: fondasi data DSS untuk AHP (pembobotan kriteria), VIKOR (peringkat p
 ## 2026-11-06 - Phase 44: ES (FASE E) Verifikasi & Bahan Laporan
 - Test relevan (--filter): EsDashboardTest 5/5 (35), DssDemoTransactionSeederTest 3/3 (12), DssSidebarNavigationTest 4/4 (46) lulus. pint/suite penuh tidak dijalankan. Tidak commit.
 - **Bahan Screenshot Laporan ES**: URL /admin/es. JSON: GET /admin/es/data/{summary,charts/revenue-trend|sales-by-category|top-products|payment-methods|order-status|stock-vs-reorder|supplier-ranking,alerts,integration,target?period=YYYY-MM}; target simpan POST /admin/es/target.
-- Tabel: es_kpi_targets + TPS (	ransactions,	ransaction_details,products,categories,payment_methods), OAS (estock_requests,employees,products), KMS (chatbots), DSS (dss_runs,dss_supplier_scores,suppliers).
-- File: pp/Http/Controllers/Admin/EsController.php, pp/Services/EsService.php, pp/Http/Requests/EsFilterRequest.php, pp/Models/EsKpiTarget.php, config/es.php, esources/views/admin/es.blade.php, seeders/factory ES.
+- Tabel: es_kpi_targets + TPS (	ransactions,	ransaction_details,products,categories,payment_methods), OAS (
+estock_requests,employees,products), KMS (chatbots), DSS (dss_runs,dss_supplier_scores,suppliers).
+- File: pp/Http/Controllers/Admin/EsController.php, pp/Services/EsService.php, pp/Http/Requests/EsFilterRequest.php, pp/Models/EsKpiTarget.php, config/es.php, 
+esources/views/admin/es.blade.php, seeders/factory ES.
 - Screenshot: dashboard+filter, 6 KPI+alerts, 7 grafik (terang/gelap), target progres/form, panel integrasi+alur, contoh respons JSON endpoint.
 
 ## 2026-11-11 - Phase 45: Backfill - Halaman Riwayat Stok & Pengaturan Staff
@@ -1164,3 +1168,14 @@ Permintaan: fondasi data DSS untuk AHP (pembobotan kriteria), VIKOR (peringkat p
 - /staff/eis/kinerja-saya: tampilan KPI dan riwayat milik staf (pastikan nama staf lain tidak muncul).
 - /admin/es: kartu EIS Kinerja Staf di bawah grafik existing.
 - Sidebar admin (EIS Kinerja Staf) dan sidebar staff (Kinerja Saya); contoh JSON /admin/eis/data/summary dan /staff/eis/data/trend.
+
+## 2026-12-12 - Phase 54: Tahap 4.5 Konfirmasi Transaksi Staf (pending->processing->completed/cancelled)
+- Skema: migration baru `2026_12_11_000010_add_confirmation_fields_to_transactions_table.php` tambah `confirmed_at/completed_at/cancelled_at/cancelled_by/cancel_reason` (cek kolom dulu), normalisasi `selesai/dibatalkan`, penegasan enum status MySQL; aman SQLite/no-op down. `transactions.status` lama sudah enum pending/processing/completed/cancelled.
+- Checkout (`CartController`/`TokoController`): transaksi dibuat `pending`, `employee_id` null, payment `pending`, stok tetap dikurangi saat checkout (reservasi). Beli/keranjang tidak lagi langsung completed.
+- Aksi staf (route POST baru, nama route lama tetap): `confirm/complete/cancel` di `TransaksiController` (role staff + record employee wajib, `lockForUpdate`, transisi valid, alasan batal wajib, batal kembalikan stok + catat cancelled_by/reason/at, update status payment).
+- UI: daftar/detail transaksi staf (filter status, pending di atas, badge/aksi/label Indonesia + alasan batal); riwayat pesanan pelanggan label Indonesia + alasan batal; kartu EIS ringkasan pending stale/dibatalkan.
+- EIS: `EisActivityLogger` catat `transaction_confirmed/completed/cancelled` (completed-only omzet tetap). `EisService` pakai `completedTransactionQuery()` bersama (metrics/trend/fact ETL), `avg_response_hours` = rata-rata gabungan respons restock (created->updated approved/rejected) + konfirmasi transaksi (created->confirmed_at), exception `pending_transactions` (>24 jam, periode berjalan) + ringkasan cancelled.
+- Demo/tes: `DemoTransactionSeeder` idempoten (marker `payment_method=demo_seed`, ±40 tx/60 hari, semua staf, campuran status, employee_id terisi untuk processing/completed/cancelled, stok tidak minus, tidak dipanggil otomatis). Test baru `TransactionConfirmationFlowTest` + `DemoTransactionSeederTest`.
+- Bugfix verifikasi: `EisService::metricsForStaff` gabung respons restock+transaksi pakai `toBase()` (hindari `Eloquent\Collection::merge` memanggil `getKey()` pada float) dan guard saat employee null; `EisActivityLogger` pakai model Transaction/id aman. Test lama `EisBackfillSnapshotTest` kini lulus dengan alur pending->completed.
+- Verifikasi: `php artisan test --compact --filter=DemoTransactionSeederTest` 4 passed (21). `--filter=TransactionConfirmationFlowTest` 7 passed (42). `--filter=EisBackfillSnapshotTest` 4 passed (26). Full suite: `Tests: 215 passed (1102 assertions)` (baseline Tahap 4: 207 passed; +8 test baru; 0 failed).
+- Perintah DB nyata (TIDAK dijalankan agent): `php artisan migrate --force` (atau migration spesifik `2026_12_11_000010_add_confirmation_fields_to_transactions_table.php`); `php artisan db:seed --class=DemoTransactionSeeder`; `php artisan eis:sync --fresh` (opsional `php artisan eis:snapshot`). Migration EIS Tahap 4 `database/migrations/eis/2026_12_11_000001_normalize_eis_criteria_weights_for_saw.php` tetap belum dijalankan di DB nyata.

@@ -41,6 +41,10 @@
         <x-ui.stat-card label="Staf Terbaik" :value="$overview['best_staff']['name'] ?? '-'" :note="($overview['best_staff']['score'] ?? null) !== null ? 'Skor V '.number_format((float) $overview['best_staff']['score'], 4) : null" icon="bi bi-trophy" tone="warning" />
         <x-ui.stat-card label="Exception Terbuka" :value="$overview['open_exceptions']" icon="bi bi-exclamation-triangle" tone="danger" />
     </div>
+    <div class="row g-3 mb-3">
+        <x-ui.stat-card label="Transaksi Menunggu Konfirmasi" :value="$overview['pending_transactions'] ?? 0" :note="(($overview['pending_stale_transactions'] ?? 0) > 0) ? (($overview['pending_stale_transactions'] ?? 0).' transaksi > 24 jam') : 'Semua masih dalam batas 24 jam'" icon="bi bi-hourglass-split" tone="warning" />
+        <x-ui.stat-card label="Transaksi Dibatalkan (Periode)" :value="$overview['cancelled_transactions'] ?? 0" icon="bi bi-x-circle" tone="danger" />
+    </div>
 
     @if(! $hasEisData)
         <div class="alert alert-warning d-flex justify-content-between align-items-center gap-2 flex-wrap">

@@ -19,6 +19,14 @@
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-header bg-light fw-bold">Ringkasan Transaksi</div>
                 <div class="card-body">
+                    @if(session('success'))
+                        <div class="alert alert-success py-2">{{ session('success') }}</div>
+                    @endif
+                    @if($errors->any())
+                        <div class="alert alert-danger py-2 mb-2">
+                            <ul class="mb-0 ps-3">@foreach($errors->all() as $err)<li>{{ $err }}</li>@endforeach</ul>
+                        </div>
+                    @endif
                     <dl class="row mb-0 small">
                         <dt class="col-5">ID Transaksi</dt>
                         <dd class="col-7">#{{ $transaction->id }}</dd>
@@ -31,10 +39,65 @@
                         <dt class="col-5">Metode Bayar</dt>
                         <dd class="col-7">{{ $transaction->payment_method_label ?? '-' }}</dd>
                         <dt class="col-5">Status</dt>
-                        <dd class="col-7">{{ ucfirst($transaction->status ?? '-') }}</dd>
+                        <dd class="col-7">
+                            @php($st = $transaction->status)
+                            @if($st === \App\Models\Transaction::STATUS_COMPLETED)
+                                <span class="badge bg-success">Selesai</span>
+                            @elseif($st === \App\Models\Transaction::STATUS_CANCELLED)
+                                <span class="badge bg-danger">Dibatalkan</span>
+                            @elseif($st === \App\Models\Transaction::STATUS_PROCESSING)
+                                <span class="badge bg-primary">Diproses</span>
+                            @else
+                                <span class="badge bg-warning text-dark">Menunggu konfirmasi</span>
+                            @endif
+                        </dd>
+                        @if($transaction->confirmed_at)
+                            <dt class="col-5">Dikonfirmasi pada</dt>
+                            <dd class="col-7">{{ $transaction->confirmed_at->format('d/m/Y H:i') }}</dd>
+                        @endif
+                        @if($transaction->completed_at)
+                            <dt class="col-5">Selesai pada</dt>
+                            <dd class="col-7">{{ $transaction->completed_at->format('d/m/Y H:i') }}</dd>
+                        @endif
+                        @if($transaction->cancel_reason)
+                            <dt class="col-5">Alasan batal</dt>
+                            <dd class="col-7 text-danger">{{ $transaction->cancel_reason }}</dd>
+                        @endif
                         <dt class="col-5">Total</dt>
                         <dd class="col-7 fw-semibold">Rp {{ number_format((float) $transaction->total, 0, ',', '.') }}</dd>
                     </dl>
+
+                    @if(auth()->user()?->role === 'staff')
+                        <hr>
+                        <div class="d-flex flex-column gap-2">
+                            @if($transaction->status === \App\Models\Transaction::STATUS_PENDING)
+                                <form method="POST" action="{{ route('staff.transaksi.confirm', $transaction) }}">
+                                    @csrf
+                                    <button type="submit" class="btn btn-success w-100" onclick="return confirm('Konfirmasi transaksi ini?')">
+                                        <i class="bi bi-check2-circle me-1"></i>Konfirmasi Pesanan
+                                    </button>
+                                </form>
+                            @elseif($transaction->status === \App\Models\Transaction::STATUS_PROCESSING)
+                                <form method="POST" action="{{ route('staff.transaksi.complete', $transaction) }}">
+                                    @csrf
+                                    <button type="submit" class="btn btn-primary w-100" onclick="return confirm('Tandai transaksi ini selesai?')">
+                                        <i class="bi bi-bag-check me-1"></i>Selesaikan Pesanan
+                                    </button>
+                                </form>
+                            @endif
+
+                            @if(in_array($transaction->status, [\App\Models\Transaction::STATUS_PENDING, \App\Models\Transaction::STATUS_PROCESSING], true))
+                                <form method="POST" action="{{ route('staff.transaksi.cancel', $transaction) }}" class="border rounded p-2 bg-light">
+                                    @csrf
+                                    <label class="form-label small fw-semibold mb-1">Batalkan pesanan</label>
+                                    <input type="text" name="cancel_reason" class="form-control form-control-sm mb-2" placeholder="Alasan pembatalan (wajib)" required maxlength="255" value="{{ old('cancel_reason') }}">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm w-100" onclick="return confirm('Batalkan transaksi ini? Stok akan dikembalikan.')">
+                                        <i class="bi bi-x-circle me-1"></i>Batalkan
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>

@@ -451,3 +451,14 @@
 - [x] route:list --path=eis 8 route names stabil; tidak ada migrate:fresh/refresh/db:wipe; tidak ada commit
 - [ ] Manual: verifikasi visual browser terang/gelap, Chart.js, sidebar, dan respons mobile di /admin/eis, /admin/eis/staf/{id}, /staff/eis/kinerja-saya, /admin/es
 - [ ] Commit perubahan setelah diminta
+
+### Phase 54 (Tahap 4.5 - Konfirmasi Transaksi Staf / La Mamora)
+- [x] Cek skema: `transactions.status` sudah enum pending/processing/completed/cancelled (default pending); tambah kolom konfirmasi/batal via migration baru (aman MySQL+SQLite, tanpa ubah migration lama)
+- [x] Checkout keranjang/beli langsung -> transaksi `pending` + `employee_id` null + payment pending; stok tetap dikurangi saat checkout (reservasi)
+- [x] Aksi staf (POST, route baru, nama lama tidak diubah): konfirmasi/selesaikan/batalkan dengan validasi role+record employee, transisi valid, `lockForUpdate`, alasan batal wajib, batal kembalikan stok
+- [x] UI staf: daftar transaksi filter status + pending di atas + aksi konfirmasi/selesai/batal + label Indonesia; detail transaksi diperbarui
+- [x] UI pelanggan: riwayat pesanan tampil label Indonesia + alasan pembatalan
+- [x] EIS: omzet/jumlah transaksi = completed milik staf (sumber query/helper sama dgn ETL fact_staff_daily); `avg_response_hours` gabungan restock+konfirmasi transaksi (definisi tertulis); `EisActivityLogger` catat confirmed/completed/cancelled; exception pending>24 jam + ringkasan cancelled
+- [x] `DemoTransactionSeeder` idempoten (±40 tx/60 hari, semua staf, campuran status, employee_id terisi untuk processing/completed/cancelled, stok tidak minus, tidak dipanggil otomatis)
+- [x] Test: `TransactionConfirmationFlowTest` + `DemoTransactionSeederTest`; full suite `215 passed (1102 assertions)`; baseline 207 -> +8 (0 failed)
+- [ ] Manual (DB nyata, TIDAK dijalankan agent): `php artisan migrate --force`; `php artisan db:seed --class=DemoTransactionSeeder`; `php artisan eis:sync --fresh` (opsional `eis:snapshot`); verifikasi browser staff/admin/pelanggan & ringkasan EIS tidak 0

@@ -42,6 +42,13 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/staff/transaksi/{transaction}', [TransaksiController::class, 'show'])->name('staff.transaksi.show');
     });
 
+    // Konfirmasi transaksi oleh staf (bukan admin/pelanggan)
+    Route::middleware('role:staff')->group(function () {
+        Route::post('/staff/transaksi/{transaction}/confirm', [TransaksiController::class, 'confirm'])->name('staff.transaksi.confirm');
+        Route::post('/staff/transaksi/{transaction}/complete', [TransaksiController::class, 'complete'])->name('staff.transaksi.complete');
+        Route::post('/staff/transaksi/{transaction}/cancel', [TransaksiController::class, 'cancel'])->name('staff.transaksi.cancel');
+    });
+
     // Keranjang pelanggan
     Route::middleware(['role:pelanggan'])->group(function () {
         Route::get('/toko/keranjang', [CartController::class, 'index'])->name('toko.cart');

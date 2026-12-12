@@ -277,7 +277,7 @@ class CartController extends Controller
                 'date' => now(),
                 'total' => $total,
                 'payment_method' => $method->code,
-                'status' => 'completed',
+                'status' => Transaction::STATUS_PENDING,
             ]);
 
             foreach ($items as $item) {
@@ -305,6 +305,6 @@ class CartController extends Controller
             return $transaction;
         });
 
-        return redirect()->route('toko.pesanan')->with('success', 'Pembelian berhasil dari keranjang. Total: Rp '.number_format($transaction->total, 0, ',', '.'));
+        return redirect()->route('toko.pesanan')->with('success', 'Pesanan berhasil dibuat dan menunggu konfirmasi staf. Total: Rp '.number_format($transaction->total, 0, ',', '.'));
     }
 }

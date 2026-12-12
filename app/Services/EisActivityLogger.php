@@ -6,6 +6,7 @@ use App\Models\DssRun;
 use App\Models\Employee;
 use App\Models\RestockRequest;
 use App\Models\StaffActivityLog;
+use App\Models\Transaction;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -52,9 +53,13 @@ class EisActivityLogger
         return Employee::query()->where('user_id', $transactionEmployeeId)->value('id');
     }
 
-    public function logTransaction(Model $transaction): void
+    public function logTransaction(mixed $transaction): void
     {
-        if ($transaction->status !== 'completed' || ! $transaction->employee_id) {
+        if (! $transaction instanceof Transaction) {
+            return;
+        }
+        // Omzet/jumlah transaksi EIS dihitung dari transaksi COMPLETED yang punya employee_id.
+        if (($transaction->status ?? null) !== 'completed' || ! $transaction->employee_id) {
             return;
         }
 
@@ -68,9 +73,66 @@ class EisActivityLogger
             $employeeId,
             'transaction_processed',
             'transaction',
-            (int) $transaction->getKey(),
-            $transaction->date ?? $transaction->created_at ?? now(),
+            (int) $transaction->id,
+            $transaction->completed_at ?? $transaction->date ?? $transaction->created_at ?? now(),
             ['total' => (float) $transaction->total]
+        );
+    }
+
+    public function logTransactionConfirmed(mixed $transaction, int $employeeId): void
+    {
+        if (! $transaction instanceof Model) {
+            return;
+        }
+        $this->write(
+            $employeeId,
+            'transaction_confirmed',
+            'transaction',
+            (int) ($transaction->id ?? 0),
+            $transaction->confirmed_at ?? now(),
+            ['total' => (float) $transaction->total]
+        );
+    }
+
+    public function logTransactionCompleted(mixed $transaction): void
+    {
+        if (! $transaction instanceof Model) {
+            return;
+        }
+        if (! $transaction->employee_id) {
+            return;
+        }
+
+        $employeeId = $this->resolveEmployeeIdFromTransaction((int) $transaction->employee_id);
+        if ($employeeId === null) {
+            return;
+        }
+
+        $this->write(
+            $employeeId,
+            'transaction_completed',
+            'transaction',
+            (int) ($transaction->id ?? 0),
+            $transaction->completed_at ?? now(),
+            ['total' => (float) $transaction->total]
+        );
+    }
+
+    public function logTransactionCancelled(mixed $transaction, int $employeeId): void
+    {
+        if (! $transaction instanceof Model) {
+            return;
+        }
+        $this->write(
+            $employeeId,
+            'transaction_cancelled',
+            'transaction',
+            (int) ($transaction->id ?? 0),
+            $transaction->cancelled_at ?? now(),
+            [
+                'total' => (float) $transaction->total,
+                'reason' => $transaction->cancel_reason,
+            ]
         );
     }
 
@@ -80,7 +142,7 @@ class EisActivityLogger
             (int) $request->employee_id,
             'restock_requested',
             'restock_request',
-            (int) $request->getKey(),
+            (int) ($request->id ?? 0),
             $request->created_at ?? now(),
             ['jumlah' => (int) $request->jumlah_restock]
         );
@@ -99,7 +161,7 @@ class EisActivityLogger
             (int) $request->employee_id,
             'restock_decided',
             'restock_request',
-            (int) $request->getKey(),
+            (int) ($request->id ?? 0),
             $updatedAt,
             [
                 'status' => $request->status,
@@ -127,7 +189,7 @@ class EisActivityLogger
             (int) $employeeId,
             'supplier_evaluated',
             'dss_supplier_score',
-            (int) $score->getKey(),
+            (int) ($score->id ?? 0),
             $score->created_at ?? now(),
             ['dss_run_id' => (int) $score->dss_run_id]
         );
@@ -144,6 +206,9 @@ class EisActivityLogger
         mixed $occurredAt,
         ?array $meta = null
     ): void {
+        if ($referenceId <= 0) {
+            return;
+        }
         try {
             // Tabel EIS ada di koneksi 'eis'; jangan tulis saat schema belum ada.
             if (! Schema::connection('eis')->hasTable('staff_activity_logs')) {

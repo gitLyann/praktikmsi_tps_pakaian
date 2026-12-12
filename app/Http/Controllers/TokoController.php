@@ -324,14 +324,14 @@ class TokoController extends Controller
 
             $product->decrement('stock', $quantity);
 
-            // Simpan record transaksi ke database
+            // Simpan record transaksi ke database (menunggu konfirmasi staf)
             $transaction = Transaction::create([
                 'customer_id' => $this->customerResolver->customerIdFor(Auth::user()),
                 'employee_id' => null,
                 'date' => now(),
                 'total' => $total,
                 'payment_method' => $method->code,
-                'status' => 'completed',
+                'status' => Transaction::STATUS_PENDING,
             ]);
 
             // Simpan item belanja ke transaction_details
@@ -345,7 +345,7 @@ class TokoController extends Controller
             $this->paymentService->createFor($transaction, $method->code, $phone);
         });
 
-        return redirect()->route('toko.pesanan')->with('success', 'Selamat! Pembelian berhasil. Total bayar: Rp '.number_format($total, 0, ',', '.'));
+        return redirect()->route('toko.pesanan')->with('success', 'Pesanan berhasil dibuat dan menunggu konfirmasi staf. Total bayar: Rp '.number_format($total, 0, ',', '.'));
     }
 
     // Helper kecil untuk mengecek apakah produk sudah ada di favorit pengguna

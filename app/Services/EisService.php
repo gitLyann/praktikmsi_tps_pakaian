@@ -16,6 +16,7 @@ use App\Models\StaffTarget;
 use App\Models\Transaction;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -40,6 +41,11 @@ class EisService
         return $parsed->lt($oldest) || $parsed->gt(now()->startOfMonth())
             ? now()->format('Y-m')
             : $parsed->format('Y-m');
+    }
+
+    private function periodAnchor(string $period): Carbon
+    {
+        return Carbon::createFromFormat('Y-m', $this->normalizePeriod($period))->startOfMonth();
     }
 
     /**
@@ -84,6 +90,7 @@ class EisService
     public function staffOverview(string $period): array
     {
         $period = $this->normalizePeriod($period);
+        [$start, $end] = $this->periodBounds($period);
 
         $snapshots = StaffPerformanceSnapshot::query()
             ->where('period', $period)
@@ -93,6 +100,16 @@ class EisService
         $staff = $this->activeStaff();
         $best = $snapshots->sortBy('rank')->first(fn ($row) => $row->rank !== null);
         $bestStaff = $best ? $staff->firstWhere('id', $best->employee_id) : null;
+
+        $pendingCount = Transaction::query()->where('status', Transaction::STATUS_PENDING)->count();
+        $pendingStale = Transaction::query()
+            ->where('status', Transaction::STATUS_PENDING)
+            ->where('created_at', '<=', now()->subHours(24))
+            ->count();
+        $cancelledCount = Transaction::query()
+            ->where('status', Transaction::STATUS_CANCELLED)
+            ->whereBetween('created_at', [$start, $end])
+            ->count();
 
         return [
             'period' => $period,
@@ -107,6 +124,9 @@ class EisService
                 ->where('period', $period)
                 ->whereNull('resolved_at')
                 ->count(),
+            'pending_transactions' => $pendingCount,
+            'pending_stale_transactions' => $pendingStale,
+            'cancelled_transactions' => $cancelledCount,
             'last_synced_at' => $this->lastSyncedAt()?->toDateTimeString(),
         ];
     }
@@ -463,9 +483,8 @@ class EisService
         $from = now()->subDays(90)->startOfDay();
 
         foreach ($employees as $employee) {
-            $txRows = Transaction::query()
-                ->where('status', 'completed')
-                ->where('employee_id', $this->logger->transactionEmployeeValue($employee))
+            // Sumber sama dengan metrics: hanya transaksi completed milik staf.
+            $txRows = $this->completedTransactionQuery($employee)
                 ->where('date', '>=', $from)
                 ->selectRaw('DATE(date) as tanggal, COUNT(*) as transaksi_dilayani, SUM(total) as omzet_dilayani')
                 ->groupByRaw('DATE(date)')
@@ -569,6 +588,35 @@ class EisService
                 }
             });
 
+        // Konfirmasi & pembatalan (untuk jejak aktivitas/audit). Omzet tetap dari completed.
+        Transaction::query()
+            ->where('status', Transaction::STATUS_PROCESSING)
+            ->whereNotNull('employee_id')
+            ->orderBy('id')
+            ->chunkById(200, function ($rows) use (&$count) {
+                foreach ($rows as $row) {
+                    $employeeId = $this->logger->resolveEmployeeIdFromTransaction((int) $row->employee_id);
+                    if ($employeeId !== null) {
+                        $this->logger->logTransactionConfirmed($row, $employeeId);
+                    }
+                    $count++;
+                }
+            });
+
+        Transaction::query()
+            ->where('status', Transaction::STATUS_CANCELLED)
+            ->whereNotNull('employee_id')
+            ->orderBy('id')
+            ->chunkById(200, function ($rows) use (&$count) {
+                foreach ($rows as $row) {
+                    $employeeId = $this->logger->resolveEmployeeIdFromTransaction((int) $row->employee_id);
+                    if ($employeeId !== null) {
+                        $this->logger->logTransactionCancelled($row, $employeeId);
+                    }
+                    $count++;
+                }
+            });
+
         RestockRequest::query()->orderBy('id')->chunkById(200, function ($rows) use (&$count) {
             foreach ($rows as $row) {
                 $this->logger->logRestockRequested($row);
@@ -629,7 +677,27 @@ class EisService
             $this->writeSnapshot($staff, $period, $metricsById[$staff->id], $scoresById[$staff->id] ?? null);
         }
 
+        // Exception manager: transaksi pending > 24 jam (periode berjalan).
+        $this->syncStalePendingException($period, $staffList->first());
+
         return $this->staffRanking($period);
+    }
+
+    private function syncStalePendingException(string $period, ?DimStaff $anchorStaff): void
+    {
+        if (! $anchorStaff || $this->periodAnchor($period)->format('Y-m') !== now()->format('Y-m')) {
+            return;
+        }
+
+        $stale = Transaction::query()
+            ->where('status', Transaction::STATUS_PENDING)
+            ->where('created_at', '<=', now()->subHours(24))
+            ->count();
+
+        if ($stale > 0) {
+            $this->upsertException($anchorStaff, $period, 'pending_transactions', 'warning',
+                $stale.' transaksi menunggu konfirmasi lebih dari 24 jam.');
+        }
     }
 
     /**
@@ -764,10 +832,26 @@ class EisService
         $rejected = $restocks->where('status', 'rejected')->count();
         $submitted = $restocks->count();
 
-        $responseHours = $restocks
+        // Waktu respons (jam): rata-rata gabungan
+        // - restock: created_at -> updated_at saat diputuskan (approved/rejected)
+        // - transaksi: created_at (pesanan masuk) -> confirmed_at (staf konfirmasi)
+        $restockResponse = $restocks
             ->whereIn('status', ['approved', 'rejected'])
-            ->map(fn (RestockRequest $row) => max(0, $row->created_at->diffInHours($row->updated_at ?? $row->created_at)))
-            ->avg() ?? 0;
+            ->map(fn (RestockRequest $row) => max(0, $row->created_at->diffInHours($row->updated_at ?? $row->created_at)));
+
+        $txResponse = collect();
+        if ($employee) {
+            $txResponse = Transaction::query()
+                ->where('status', '!=', Transaction::STATUS_PENDING)
+                ->whereNotNull('employee_id')
+                ->whereNotNull('confirmed_at')
+                ->where('employee_id', $this->logger->transactionEmployeeValue($employee))
+                ->whereBetween('created_at', [$start, $end])
+                ->get()
+                ->map(fn (Transaction $row) => max(0, $row->created_at->diffInHours($row->confirmed_at)));
+        }
+
+        $responseHours = $restockResponse->toBase()->merge($txResponse->toBase())->avg() ?? 0;
 
         $evaluations = StaffActivityLog::query()
             ->where('employee_id', $staff->id)
@@ -780,6 +864,16 @@ class EisService
             ->where('occurred_at', '>=', now()->subDays((int) config('eis.exception.inactive_days', 7)))
             ->exists();
 
+        // Jumlah pembatalan transaksi staf ini di periode (untuk ringkasan/audit).
+        $cancelledCount = 0;
+        if ($employee) {
+            $cancelledCount = Transaction::query()
+                ->where('status', Transaction::STATUS_CANCELLED)
+                ->where('employee_id', $this->logger->transactionEmployeeValue($employee))
+                ->whereBetween('created_at', [$start, $end])
+                ->count();
+        }
+
         return [
             'transactions_count' => $transactionCount,
             'total_sales' => round($totalSales, 2),
@@ -791,16 +885,26 @@ class EisService
             'evaluations_count' => (int) $evaluations,
             'avg_response_hours' => round((float) $responseHours, 2),
             'has_recent_activity' => $hasRecentActivity,
+            'cancelled_count' => (int) $cancelledCount,
         ];
+    }
+
+    /**
+     * Query tunggal sumber omzet/jumlah transaksi staf (dipakai metrics & trend & ETL).
+     * Hanya transaksi COMPLETED dengan employee_id milik staf ini yang dihitung.
+     */
+    private function completedTransactionQuery(Employee $employee): Builder
+    {
+        return Transaction::query()
+            ->where('status', Transaction::STATUS_COMPLETED)
+            ->where('employee_id', $this->logger->transactionEmployeeValue($employee));
     }
 
     private function transactionRows(Employee $employee, string $period): Collection
     {
         [$start, $end] = $this->periodBounds($period);
 
-        return Transaction::query()
-            ->where('status', 'completed')
-            ->where('employee_id', $this->logger->transactionEmployeeValue($employee))
+        return $this->completedTransactionQuery($employee)
             ->whereBetween('date', [$start, $end])
             ->get();
     }
@@ -862,6 +966,7 @@ class EisService
             $this->upsertException($staff, $period, 'inactive', 'danger',
                 'Tidak ada aktivitas dalam '.config('eis.exception.inactive_days', 7).' hari terakhir.');
         }
+
     }
 
     private function upsertException(

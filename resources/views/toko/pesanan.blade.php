@@ -9,10 +9,13 @@
     @php
         // Peta status transaksi ke label bahasa manusia
         $labelStatus = [
-            'pending' => 'Menunggu Pembayaran',
+            'pending' => 'Menunggu konfirmasi',
             'processing' => 'Diproses',
             'completed' => 'Selesai',
             'cancelled' => 'Dibatalkan',
+            // Nilai lama (kompatibilitas tampilan)
+            'selesai' => 'Selesai',
+            'dibatalkan' => 'Dibatalkan',
         ];
     @endphp
         <a href="{{ route('toko.index') }}" class="back">
@@ -37,11 +40,14 @@
                     </div>
                     <div class="order-badges">
                         <span class="badge {{ $trx->status }}"><i></i>{{ $labelStatus[$trx->status] ?? ucfirst($trx->status) }}</span>
-                        @if($trx->payment && $trx->payment->status === 'pending')
+                        @if($trx->payment && $trx->payment->status === 'pending' && $trx->status !== 'cancelled')
                             <span class="badge pending"><i></i>Menunggu Pembayaran</span>
                         @endif
                     </div>
                 </div>
+                @if($trx->status === 'cancelled' && $trx->cancel_reason)
+                    <div style="padding:0 0 8px;font-size:12px;color:#b91c1c;">Alasan dibatalkan: {{ $trx->cancel_reason }}</div>
+                @endif
                 <div class="item-body">
                     <div class="meta"><small>Metode Pembayaran</small><b>{{ $trx->payment_method_label }}</b></div>
                     @if($trx->payment && $trx->payment->reference_code)
