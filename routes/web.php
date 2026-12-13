@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\EisController as AdminEisController;
 use App\Http\Controllers\Admin\EsController;
 use App\Http\Controllers\Admin\EsExternalFactorController;
+use App\Http\Controllers\Admin\KnowledgeController as AdminKnowledgeController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\ChatbotController;
@@ -10,11 +11,13 @@ use App\Http\Controllers\DemoLoginController;
 use App\Http\Controllers\DssAnalysisController;
 use App\Http\Controllers\DssScoreController;
 use App\Http\Controllers\DssSupplierController;
+use App\Http\Controllers\KnowledgeHelpController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\ManagerController;
 use App\Http\Controllers\MateriController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\Staff\EisController as StaffEisController;
+use App\Http\Controllers\Staff\KnowledgeController as StaffKnowledgeController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\SupplierMasterController;
 use App\Http\Controllers\TokoController;
@@ -38,6 +41,10 @@ Route::post('/register', [AuthController::class, 'register']);
 // Niat "tambah ke keranjang" dari tamu: simpan dulu, lalu arahkan ke login
 Route::post('/toko/keranjang/niat/{product}', [CartController::class, 'intent'])->name('toko.cart.intent');
 
+// Pusat Bantuan publik (KMS): hanya artikel terbit dengan visibilitas publik.
+Route::get('/bantuan', [KnowledgeHelpController::class, 'index'])->name('kms.help');
+Route::get('/bantuan/{article:slug}', [KnowledgeHelpController::class, 'show'])->name('kms.help.show');
+
 // Halaman Berdasarkan Role (Hanya bisa dibuka jika sudah login)
 Route::middleware(['auth'])->group(function () {
     // Peta materi & TPS (read-only) - staff dan admin
@@ -45,6 +52,12 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/peta-materi', [MateriController::class, 'index'])->name('materi.peta');
         Route::get('/staff/transaksi', [TransaksiController::class, 'index'])->name('staff.transaksi');
         Route::get('/staff/transaksi/{transaction}', [TransaksiController::class, 'show'])->name('staff.transaksi.show');
+
+        // KMS: staf dan manager dapat membaca Pusat Pengetahuan.
+        Route::get('/staff/kms', [StaffKnowledgeController::class, 'index'])->name('staff.kms.index');
+        Route::get('/staff/kms/{article:slug}', [StaffKnowledgeController::class, 'show'])->name('staff.kms.show');
+        Route::post('/staff/kms/{article:slug}/baca', [StaffKnowledgeController::class, 'read'])->name('staff.kms.read');
+        Route::post('/staff/kms/{article:slug}/masukan', [StaffKnowledgeController::class, 'storeFeedback'])->name('staff.kms.feedback.store');
     });
 
     // Konfirmasi transaksi oleh staf (bukan admin/pelanggan)
@@ -154,6 +167,22 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/admin/es/factors/{factor}', [EsExternalFactorController::class, 'update'])->name('admin.es.factors.update');
         Route::patch('/admin/es/factors/{factor}', [EsExternalFactorController::class, 'update']);
         Route::delete('/admin/es/factors/{factor}', [EsExternalFactorController::class, 'destroy'])->name('admin.es.factors.destroy');
+
+        // KMS - Manager mengelola artikel, kategori, penerbitan, dan masukan staf.
+        Route::get('/admin/kms', [AdminKnowledgeController::class, 'index'])->name('admin.kms');
+        Route::get('/admin/kms/artikel/baru', [AdminKnowledgeController::class, 'create'])->name('admin.kms.articles.create');
+        Route::post('/admin/kms/artikel', [AdminKnowledgeController::class, 'store'])->name('admin.kms.articles.store');
+        Route::get('/admin/kms/artikel/{article:slug}', [AdminKnowledgeController::class, 'show'])->name('admin.kms.articles.show');
+        Route::get('/admin/kms/artikel/{article:slug}/ubah', [AdminKnowledgeController::class, 'edit'])->name('admin.kms.articles.edit');
+        Route::put('/admin/kms/artikel/{article:slug}', [AdminKnowledgeController::class, 'update'])->name('admin.kms.articles.update');
+        Route::delete('/admin/kms/artikel/{article:slug}', [AdminKnowledgeController::class, 'destroy'])->name('admin.kms.articles.destroy');
+        Route::post('/admin/kms/artikel/{article:slug}/terbitkan', [AdminKnowledgeController::class, 'publish'])->name('admin.kms.articles.publish');
+        Route::post('/admin/kms/artikel/{article:slug}/tarik', [AdminKnowledgeController::class, 'draft'])->name('admin.kms.articles.draft');
+        Route::post('/admin/kms/kategori', [AdminKnowledgeController::class, 'storeCategory'])->name('admin.kms.categories.store');
+        Route::put('/admin/kms/kategori/{category}', [AdminKnowledgeController::class, 'updateCategory'])->name('admin.kms.categories.update');
+        Route::delete('/admin/kms/kategori/{category}', [AdminKnowledgeController::class, 'destroyCategory'])->name('admin.kms.categories.destroy');
+        Route::get('/admin/kms/masukan', [AdminKnowledgeController::class, 'feedback'])->name('admin.kms.feedback');
+        Route::post('/admin/kms/masukan/{feedback}', [AdminKnowledgeController::class, 'reviewFeedback'])->name('admin.kms.feedback.review');
 
         // EIS - Kinerja Staf (admin/manager melihat seluruh staf).
         Route::get('/admin/eis', [AdminEisController::class, 'index'])->name('admin.eis');

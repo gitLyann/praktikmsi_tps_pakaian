@@ -28,6 +28,7 @@ class MainPagesRenderTest extends TestCase
         $this->actingAs($customer)->get(route('toko.cart'))->assertOk();
         $this->actingAs($customer)->get(route('toko.pesanan'))->assertOk();
         $this->actingAs($customer)->get(route('toko.show', $product))->assertOk();
+        $this->actingAs($customer)->get(route('kms.help'))->assertOk();
     }
 
     public function test_staff_pages_render(): void
@@ -39,6 +40,7 @@ class MainPagesRenderTest extends TestCase
         $this->actingAs($staff)->get(route('staff.transaksi'))->assertOk();
         $this->actingAs($staff)->get(route('materi.peta'))->assertOk();
         $this->actingAs($staff)->get(route('supplier.master'))->assertOk();
+        $this->actingAs($staff)->get(route('staff.kms.index'))->assertOk();
     }
 
     public function test_admin_pages_render(): void
@@ -50,6 +52,7 @@ class MainPagesRenderTest extends TestCase
         $this->actingAs($admin)->get(route('admin.es'))->assertOk();
         $this->actingAs($admin)->get(route('admin.eis'))->assertOk();
         $this->actingAs($admin)->get(route('materi.peta'))->assertOk();
+        $this->actingAs($admin)->get(route('admin.kms'))->assertOk();
     }
 
     public function test_logout_works_for_all_roles(): void

@@ -34,7 +34,7 @@ class AppServiceProvider extends ServiceProvider
         // Badge jumlah item keranjang dan penanda role dipakai bersama oleh
         // seluruh halaman toko. Blade merender halaman anak lebih dulu dari
         // layout, jadi keduanya perlu terdaftar.
-        View::composer(['toko.*', 'layouts.toko-shell', 'welcome'], CustomerContextComposer::class);
+        View::composer(['toko.*', 'layouts.toko-shell', 'welcome', 'kms.*'], CustomerContextComposer::class);
 
         Transaction::observe(EisActivityObserver::class);
         RestockRequest::observe(EisRestockObserver::class);

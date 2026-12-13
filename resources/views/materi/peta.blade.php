@@ -79,5 +79,49 @@
             </div>
         @endforeach
     </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header">
+            <h5 class="lm-section-title mb-0"><i class="bi bi-arrow-repeat me-2"></i>Siklus Pengetahuan KMS</h5>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">
+                KMS bukan sekadar tempat FAQ. Pengetahuan operasional berputar melalui tiga tahap agar
+                tetap relevan dengan praktik di toko.
+            </p>
+            <div class="row g-3">
+                <div class="col-12 col-md-4">
+                    <div class="border rounded-3 h-100 p-3">
+                        <div class="text-muted small fw-semibold mb-1">1 · Eksternalisasi</div>
+                        <h6 class="fw-bold">Manager menulis pengetahuan</h6>
+                        <p class="small text-muted mb-0">
+                            Pengetahuan tacit dari pengalaman operasional dituangkan menjadi SOP, panduan,
+                            aturan, dan FAQ yang tersimpan di KMS.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="border rounded-3 h-100 p-3">
+                        <div class="text-muted small fw-semibold mb-1">2 · Internalisasi</div>
+                        <h6 class="fw-bold">Staf membaca dan menerapkan</h6>
+                        <p class="small text-muted mb-0">
+                            Staf membuka Pusat Pengetahuan, menandai artikel yang sudah dibaca, lalu
+                            menerapkan langkahnya pada transaksi dan pengajuan restock.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="border rounded-3 h-100 p-3">
+                        <div class="text-muted small fw-semibold mb-1">3 · Pembaruan</div>
+                        <h6 class="fw-bold">Usulan staf menjadi revisi</h6>
+                        <p class="small text-muted mb-0">
+                            Staf mengirim masukan dari halaman artikel. Manager meninjau, menerima atau
+                            menolak dengan catatan, lalu memperbarui SOP agar siklus berulang.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 @endsection

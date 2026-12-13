@@ -152,6 +152,8 @@
                                     str_starts_with($routeName, 'admin.es') => '5 · ES',
                                     str_starts_with($routeName, 'admin.eis') => '6 · EIS',
                                     str_starts_with($routeName, 'staff.eis') => '6 · EIS',
+                                    str_starts_with($routeName, 'admin.kms'),
+                                    str_starts_with($routeName, 'staff.kms') => '7 · KMS',
                                     str_starts_with($routeName, 'staff.dss'),
                                     str_starts_with($routeName, 'admin.dss') => '4 · DSS',
                                     str_starts_with($routeName, 'supplier.master') => '2 · OAS',

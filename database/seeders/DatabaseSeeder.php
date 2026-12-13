@@ -45,6 +45,7 @@ class DatabaseSeeder extends Seeder
         // KMS (chatbot + log percakapan demo, idempoten) dan demo ES/OAS.
         $this->call(ChatbotSeeder::class);
         $this->call(ChatbotLogSeeder::class);
+        $this->call(KnowledgeSeeder::class);
         $this->call(EsDemoRestockSeeder::class);
         $this->call(EsKpiTargetSeeder::class);
         $this->call(EsExternalFactorSeeder::class);

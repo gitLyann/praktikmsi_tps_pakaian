@@ -485,3 +485,16 @@
 - [ ] Manual (DB nyata, TIDAK dijalankan agent): `php artisan migrate --force` (2 migration ES baru, tanpa `migrate:fresh`); opsional `php artisan db:seed --class=EsKpiTargetSeeder` dan `php artisan db:seed --class=EsExternalFactorSeeder`; lalu buka `/admin/es` cek kartu KPI/capaian, tren + penanda faktor, alert berlink, CRUD faktor, dan klik salah satu KPI/titik tren
 - [ ] Catatan: kartu margin/laba belum bisa dibuat karena `products` tidak menyimpan harga pokok (hanya `price`); perlu kolom cost + migration baru bila fitur itu diinginkan
 - [ ] Commit perubahan setelah diminta
+
+### Phase 57 (Tahap 6 - KMS sebagai Pusat Pengetahuan)
+- [x] Skema KMS di DB utama: migration `2026_12_13_000001_create_knowledge_base_tables.php` (`knowledge_categories`, `knowledge_articles`, `knowledge_reads` unik per artikel+user, `knowledge_feedback`); tanpa `migrate:fresh`, migration lama tidak diubah
+- [x] Model + factory: `KnowledgeCategory`, `KnowledgeArticle` (tipe/visibilitas/status/fitur terkait, scope, label, `bodyHtml()` Markdown escape, `isReadBy`, `readPercent`), `KnowledgeRead`, `KnowledgeFeedback`
+- [x] Manager (`admin.kms.*`, role `admin`): CRUD artikel (slug otomatis/stabil), terbitkan/tarik draft, cari + filter status/jenis/kategori, CRUD kategori dengan proteksi kategori terpakai, ringkasan artikel terbit/draft/masukan baru/% staf baca SOP, tinjau masukan (terima/tolak + catatan)
+- [x] Staf (`staff.kms.*`): daftar + cari/filter + penanda "Belum dibaca", detail artikel terbit, POST tandai baca idempoten, POST kirim masukan/usulan + riwayat masukan; staf tidak bisa CRUD (403)
+- [x] Publik: `/bantuan` + `/bantuan/{article:slug}` (layout toko) hanya artikel publik & terbit; internal/draft 404; tautan "Bantuan" di navigasi toko
+- [x] Komponen `<x-kms.related feature="..." />` (SOP terkait) dipasang di `/staff/transaksi` (`transaksi`) dan section Pengajuan Restock dashboard staf (`restock`); kosong -> tidak tampil
+- [x] Navigasi & materi: sidebar KMS aktif tanpa badge "Segera", eyebrow topbar `7 · KMS` via `config/materi.php`, peta materi menjelaskan eksternalisasi/internalisasi/pembaruan, CSS `.lm-kms-*` dengan token `--lm-*`
+- [x] `KnowledgeSeeder` idempoten (4 kategori, 3 SOP, aturan retur, panduan ukuran, FAQ publik dari tabel `chatbots` tanpa mengubah data chatbot) + terdaftar di `DatabaseSeeder`
+- [x] Test baru `KnowledgeBaseTest` (7 test, 75 assertion) + `MainPagesRenderTest` diperbarui (`staff.kms.index`, `admin.kms`, `kms.help`); full suite `241 passed (1360 assertions)` (baseline 234, +7, 0 failed); `ChatbotTest` tetap hijau tanpa diubah
+- [ ] Manual (DB nyata, TIDAK dijalankan agent): `php artisan migrate --force`; `php artisan db:seed --class=KnowledgeSeeder`; lalu cek `/admin/kms` (tulis/terbitkan artikel, kategori, tinjau masukan), `/staff/kms` (tandai baca + kirim masukan), `/bantuan` (hanya artikel publik), dan SOP terkait di halaman transaksi & restock
+- [ ] Commit perubahan setelah diminta

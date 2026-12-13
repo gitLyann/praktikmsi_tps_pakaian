@@ -367,6 +367,8 @@
                 </div>
             </div>
 
+            <x-kms.related feature="restock" class="mt-4" />
+
             {{-- Tambah Master Produk Baru: form inline, berada di bawah Form & Tabel Pengajuan Restock --}}
             <div class="card shadow-sm border-0 mt-4">
                 <div class="card-header bg-primary text-white fw-bold">

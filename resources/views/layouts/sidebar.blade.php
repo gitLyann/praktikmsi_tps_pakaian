@@ -12,6 +12,8 @@
     $isAdminEs = str_starts_with((string) $activeRouteName, 'admin.es');
     $isAdminEis = str_starts_with((string) $activeRouteName, 'admin.eis');
     $isStaffEis = str_starts_with((string) $activeRouteName, 'staff.eis');
+    $isAdminKms = str_starts_with((string) $activeRouteName, 'admin.kms');
+    $isStaffKms = str_starts_with((string) $activeRouteName, 'staff.kms');
     $isSettings = str_starts_with((string) $activeRouteName, 'settings.');
 @endphp
 
@@ -142,10 +144,16 @@
 
     <div class="nav-section">
         <div class="nav-section-label">7 · KMS — Manajemen Pengetahuan</div>
-        <span class="nav-link disabled text-muted" aria-disabled="true" title="Akan tersedia pada Tahap 6">
-            <i class="bi bi-journal-bookmark"></i> Pusat Pengetahuan
-            <span class="badge bg-secondary ms-auto">Segera</span>
-        </span>
+        @if($isStaff || $isAdmin)
+            <a href="{{ route('staff.kms.index') }}" class="nav-link {{ $isStaffKms ? 'active' : '' }}">
+                <i class="bi bi-journal-bookmark"></i> Pusat Pengetahuan
+            </a>
+        @endif
+        @if($isAdmin)
+            <a href="{{ route('admin.kms') }}" class="nav-link {{ $isAdminKms ? 'active' : '' }}">
+                <i class="bi bi-journal-text"></i> Kelola Pengetahuan
+            </a>
+        @endif
     </div>
 
     <div class="nav-section">

@@ -96,10 +96,11 @@ return [
         'nama' => 'Knowledge Management System',
         'singkat' => 'Manajemen Pengetahuan',
         'deskripsi' => 'Mengelola pengetahuan operasional agar dapat disimpan, dicari, dan digunakan kembali.',
-        'status' => 'Dalam pengembangan',
+        'status' => 'Lengkap',
         'peran' => ['staff', 'admin'],
         'menu' => [
-            ['label' => 'Pusat Pengetahuan', 'route' => null, 'roles' => ['staff', 'admin'], 'badge' => 'Segera'],
+            ['label' => 'Pusat Pengetahuan', 'route' => 'staff.kms.index', 'roles' => ['staff', 'admin']],
+            ['label' => 'Kelola Pengetahuan', 'route' => 'admin.kms', 'roles' => ['admin']],
         ],
     ],
 ];

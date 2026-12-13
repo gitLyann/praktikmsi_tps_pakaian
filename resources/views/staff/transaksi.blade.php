@@ -111,5 +111,8 @@
         </div>
     </div>
 </div>
+
+<x-kms.related feature="transaksi" class="mt-4" />
+
 @include('partials.tx-confirm-modal')
 @endsection
