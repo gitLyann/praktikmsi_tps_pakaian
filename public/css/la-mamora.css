@@ -2224,3 +2224,32 @@ body.lm-modal-open { overflow: hidden; }
     .lm-page-btn--nav { min-width: 36px; padding: 0 8px; }
     .lm-confirm-dialog { width: 100%; }
 }
+
+/* ---------- Badge status ES (memakai .lm-badge yang sudah ada) ---------- */
+.lm-badge--safe { background: var(--lm-success-soft); color: var(--lm-success); }
+.lm-badge--warning { background: var(--lm-warning-soft); color: var(--lm-warning); }
+.lm-badge--danger { background: var(--lm-danger-soft); color: var(--lm-danger); }
+.lm-badge--info { background: var(--lm-info-soft); color: var(--lm-info); }
+
+/* ---------- Dashboard ES ---------- */
+.es-kpi-label { font-size: 12px; font-weight: 600; color: var(--lm-muted, #6b7280); }
+.es-kpi-value { margin-top: 4px; font-size: 20px; font-weight: 800; line-height: 1.25; color: var(--lm-foreground, #1e2228); font-variant-numeric: tabular-nums; }
+.es-kpi-target { margin-top: 2px; }
+.es-kpi-delta { min-height: 18px; }
+.es-kpi-note { margin-top: 2px; }
+.es-kpi-drill { text-decoration: none; }
+.es-kpi-drill:hover { text-decoration: underline; }
+.es-factor-legend { min-height: 20px; }
+.es-factor-edit > summary { list-style: none; }
+.es-factor-edit > summary::-webkit-details-marker { display: none; }
+.es-factor-edit[open] { display: block !important; width: 100%; min-width: 260px; }
+.es-factor-edit-form { max-width: 340px; }
+.es-supplier-summary { border-top: 1px solid var(--lm-border, #e7e3dd); padding-top: 8px; }
+
+:root.dark .es-kpi-value, :root.lm-dark .es-kpi-value, :root[data-bs-theme="dark"] .es-kpi-value { color: #f4f1eb; }
+:root.dark .es-supplier-summary, :root.lm-dark .es-supplier-summary, :root[data-bs-theme="dark"] .es-supplier-summary { border-color: #3f4b5a; }
+
+@media (max-width: 640px) {
+    .es-kpi-value { font-size: 17px; }
+    .es-factor-edit-form { max-width: 100%; }
+}

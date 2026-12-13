@@ -47,6 +47,7 @@ class DatabaseSeeder extends Seeder
         $this->call(ChatbotLogSeeder::class);
         $this->call(EsDemoRestockSeeder::class);
         $this->call(EsKpiTargetSeeder::class);
+        $this->call(EsExternalFactorSeeder::class);
 
         // EIS - kriteria, target, aktivitas demo, dan snapshot 3 periode terakhir (idempoten).
         $this->call(EisDemoSeeder::class);

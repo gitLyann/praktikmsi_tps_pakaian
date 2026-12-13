@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\EisController as AdminEisController;
 use App\Http\Controllers\Admin\EsController;
+use App\Http\Controllers\Admin\EsExternalFactorController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\ChatbotController;
@@ -142,7 +143,17 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/admin/es/data/alerts', [EsController::class, 'alerts'])->name('admin.es.data.alerts');
         Route::get('/admin/es/data/integration', [EsController::class, 'integration'])->name('admin.es.data.integration');
         Route::get('/admin/es/data/target', [EsController::class, 'target'])->name('admin.es.data.target');
+        Route::get('/admin/es/data/factors', [EsController::class, 'factors'])->name('admin.es.data.factors');
+        Route::get('/admin/es/drilldown/{type}', [EsController::class, 'drilldown'])
+            ->whereIn('type', ['revenue', 'transactions', 'pending_orders', 'cancelled_orders', 'stock', 'supplier'])
+            ->name('admin.es.drilldown');
         Route::post('/admin/es/target', [EsController::class, 'storeTarget'])->name('admin.es.target.store');
+
+        // Faktor eksternal ES (dikelola Manager).
+        Route::post('/admin/es/factors', [EsExternalFactorController::class, 'store'])->name('admin.es.factors.store');
+        Route::put('/admin/es/factors/{factor}', [EsExternalFactorController::class, 'update'])->name('admin.es.factors.update');
+        Route::patch('/admin/es/factors/{factor}', [EsExternalFactorController::class, 'update']);
+        Route::delete('/admin/es/factors/{factor}', [EsExternalFactorController::class, 'destroy'])->name('admin.es.factors.destroy');
 
         // EIS - Kinerja Staf (admin/manager melihat seluruh staf).
         Route::get('/admin/eis', [AdminEisController::class, 'index'])->name('admin.eis');

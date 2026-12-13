@@ -14,11 +14,17 @@ class EsKpiTarget extends Model
     protected $fillable = [
         'period',
         'revenue_target',
+        'transaction_target',
+        'avg_order_value_target',
+        'max_cancellation_rate',
         'created_by',
     ];
 
     protected $casts = [
         'revenue_target' => 'decimal:2',
+        'transaction_target' => 'integer',
+        'avg_order_value_target' => 'decimal:2',
+        'max_cancellation_rate' => 'decimal:2',
     ];
 
     public function creator()
