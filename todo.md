@@ -1,4 +1,4 @@
-﻿# To-Do List Pengembangan TPS & OAS
+# To-Do List Pengembangan TPS & OAS
 
 - [x] Sistem Login Multi-Role (Pelanggan, Kasir, Admin)
 - [x] OAS Restock Request dari Staff/Kasir
@@ -521,3 +521,13 @@
 - [x] Test: `tests/Feature/KmsAccessTest.php`, `tests/Feature/EisNoFakeMetricsTest.php`.
 - [x] Verifikasi: filter KMS/EIS lulus; full suite `storage/logs/test-full.txt` = `Tests: 255 passed (1438 assertions)` (sebelum 249 passed / 1418 assertions, +6 test, 0 failed).
 - [ ] Manual (DB nyata, TIDAK dijalankan agent): `php artisan optimize:clear` lalu `php artisan eis:sync --fresh` (idempoten; rebuild dim/fact + pastikan target periode berjalan + snapshot). Opsional periode tertentu: `php artisan eis:snapshot 2026-05`. Cek /admin/eis & /staff/kms sesuai skenario.
+
+### Phase 60 (Tahap 7 - Dashboard Eksekutif dipindah ke EIS + Expert System Konsultasi Gaya)
+- [x] Task A (pemetaan materi): `config/materi.php` memindah "Dashboard Eksekutif" ke grup `6 · EIS` (bersama "EIS Kinerja Staf"); grup `5 · ES` menjadi `Expert System / Sistem Pakar` (menu: Konsultasi Gaya, Aturan Pakar). Sidebar + topbar route-aware: `admin.es*`/`admin.kpi*` -> eyebrow `6 · EIS`, `admin.es.rules*` -> `5 · ES`. Judul halaman dashboard tetap "Dashboard Eksekutif" (`admin.es*` tidak di-rename). Label "Dukungan Eksekutif" dihapus dari menu/materi.
+- [x] Task B (Expert System): migration main-DB baru `expert_attributes`, `expert_options`, `expert_rules` (JSON conditions/conclusion + cf + is_active + priority), `expert_consultations` (user nullable, answers/result JSON, confidence, is_fallback). Model + `ExpertSystemService` (forward-chaining: skor = matched/total * cf, next question = atribut belum terjawab paling sering muncul di rule yang masih mungkin, fallback produk terlaris in-stock/budget).
+- [x] Wizard konsultasi pelanggan/tamu (`/toko/konsultasi`): satu pertanyaan per layar, progress, kembali, mulai ulang, session state; hasil menampilkan kesimpulan + confidence %, maks 4 produk cocok (stok > 0, budget match, kategori rule), penjelasan "Kenapa rekomendasi ini?", fallback jujur bila tak ada rule cocok. CTA di katalog + nav toko.
+- [x] Manager (admin-only): halaman `admin.es.rules.index` ringkasan konsultasi + daftar aturan + toggle aktif/nonaktif (tanpa confirm/alert). Akses staf 403.
+- [x] Seeder idempoten `ExpertSystemSeeder` (6 atribut, opsi, 15 rule) memakai kategori produk nyata (`Atasan`, `Celana`, `Outer`, `Aksesori`).
+- [x] Test: tambah `tests/Feature/ExpertSystemTest.php` (guest buka konsultasi, wizard+simpan hasil+rekomendasi cocok, fallback saat rule tidak cocok, manager boleh/staf 403). Update assertion label di `tests/Feature/EsDashboardTest.php` (`5 · ES` -> `6 · EIS`) karena pemindahan dashboard ke EIS (per instruksi Tahap 7).
+- [x] Verifikasi: targeted `ExpertSystemTest`, `EsDashboardTest`, `RouteNamesExistTest`, `MainPagesRenderTest` = 15 passed (113 assertions). Full suite `php artisan test --compact --no-ansi` -> `storage/logs/test-full.txt` = `Tests: 259 passed (1473 assertions)` (baseline 255 passed / 1438 assertions, +4 test, 0 failed). `vendor/bin/pint --dirty --format agent` dijalankan.
+- [ ] Manual (DB nyata, TIDAK dijalankan agent): `php artisan migrate --force`; `php artisan db:seed --class=ExpertSystemSeeder --force`; `php artisan optimize:clear`. Cek `/toko/konsultasi` (wizard, hasil, fallback, simpan riwayat), menu/eyebrow EIS vs ES, dan `/admin/es/aturan-pakar` (admin boleh, staf 403).

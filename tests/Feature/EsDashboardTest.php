@@ -52,7 +52,7 @@ class EsDashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Dashboard Eksekutif')
             ->assertSee('EIS Kinerja Staf')
-            ->assertSee('5 · ES')
+            ->assertSee('6 · EIS')
             ->assertDontSee('SISTEM OAS &amp; MIS');
         $res = $this->actingAs($admin)->getJson(route('admin.es.data.summary', ['preset' => '30']));
         $res->assertOk()->assertJsonStructure(['revenue' => ['value', 'change_percent', 'direction'], 'transactions', 'period']);

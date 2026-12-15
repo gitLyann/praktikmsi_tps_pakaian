@@ -1,4 +1,4 @@
-﻿@extends('layouts.toko-shell', [
+@extends('layouts.toko-shell', [
     'title' => 'Katalog',
     'activeNav' => 'katalog',
     'heading' => 'Katalog',
@@ -81,6 +81,14 @@
         </aside>
 
         <section class="list">
+            <div class="konsul-cta">
+                <div>
+                    <p class="eyebrow" style="margin-bottom:6px;">Fitur baru</p>
+                    <h3>Bingung pilih outfit?</h3>
+                    <p>Jawab beberapa pertanyaan dan dapatkan rekomendasi gaya + produk yang cocok.</p>
+                </div>
+                <a href="{{ route('toko.konsultasi.mulai') }}" class="btn primary">Coba Konsultasi Gaya</a>
+            </div>
             <div class="catalog-toolbar">
                 <form action="{{ route('toko.index') }}" method="GET" class="catalog-searchbar">
                     @foreach($filters['kategori'] as $v)<input type="hidden" name="kategori[]" value="{{ $v }}">@endforeach

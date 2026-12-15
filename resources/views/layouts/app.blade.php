@@ -148,9 +148,10 @@
                             if ($materiLabel === 'SISTEM OAS & MIS') {
                                 $materiLabel = match (true) {
                                     $routeName === 'materi.peta' => 'Peta Materi Sistem',
+                                    str_starts_with($routeName, 'admin.es.rules') => '5 · ES',
+                                    str_starts_with($routeName, 'admin.es'),
                                     str_starts_with($routeName, 'admin.kpi'),
-                                    str_starts_with($routeName, 'admin.es') => '5 · ES',
-                                    str_starts_with($routeName, 'admin.eis') => '6 · EIS',
+                                    str_starts_with($routeName, 'admin.eis'),
                                     str_starts_with($routeName, 'staff.eis') => '6 · EIS',
                                     str_starts_with($routeName, 'admin.kms'),
                                     str_starts_with($routeName, 'staff.kms') => '7 · KMS',

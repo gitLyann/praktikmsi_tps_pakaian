@@ -1276,3 +1276,29 @@ esources/views/admin/es.blade.php, seeders/factory ES.
 - Test baru `tests/Feature/KnowledgeBaseTest.php` (7 test, 75 assertion): CRUD manager + staf/pelanggan 403, visibilitas publik/internal/draft, tandai baca idempoten + % baca 50% (1/2 staf), alur masukan diterima & ditolak, `<script>` di body ter-escape, komponen SOP terkait tampil/tidak, seeder FAQ idempoten + chatbot utuh. `MainPagesRenderTest` ditambah `staff.kms.index`, `admin.kms`, `kms.help`.
 - Verifikasi: `php artisan test --compact --no-ansi` (log `storage/logs/test-full.txt`) => `Tests: 241 passed (1360 assertions)`, 0 failed. Baseline Tahap 5 B 234 passed (1275 assertions) -> +7 test. `vendor/bin/pint --dirty --format agent` bersih. Chatbot lama (`ChatbotTest`) tetap hijau tanpa diubah.
 - Perintah DB nyata untuk user (TIDAK dijalankan agent): `php artisan migrate --force` (menjalankan migration KMS di atas, tanpa `migrate:fresh`), lalu `php artisan db:seed --class=KnowledgeSeeder` (idempoten).
+
+## 2026-12-15 - Phase 60: Tahap 7 (Dashboard Eksekutif -> EIS, ES jadi Sistem Pakar Konsultasi Gaya)
+
+### Changed (Task A - pemetaan materi/menu)
+- config/materi.php: "Dashboard Eksekutif" dipindah ke grup 6 · EIS (bersama EIS Kinerja Staf/Kinerja Saya); grup 5 · ES menjadi Expert System / Sistem Pakar (menu Konsultasi Gaya, Aturan Pakar; peran pelanggan+admin).
+- Sidebar (resources/views/layouts/sidebar.blade.php) + topbar (resources/views/layouts/app.blade.php): admin.es*/admin.kpi*/admin.eis*/staff.eis* => 6 · EIS; admin.es.rules* => 5 · ES. Route/class admin.es (EsController/EsService) tidak di-rename. Label "Dukungan Eksekutif" dihapus.
+
+### Added (Task B - Expert System)
+- Migration main-DB baru: 2026_12_15_112803_create_expert_attributes_table.php, 2026_12_15_112804_create_expert_options_table.php, 2026_12_15_112805_create_expert_rules_table.php, 2026_12_15_112806_create_expert_consultations_table.php (user nullable, answers/result JSON, confidence, is_fallback; no cross-DB FK).
+- Model: ExpertAttribute, ExpertOption, ExpertRule, ExpertConsultation.
+- Service app/Services/ExpertSystemService.php: forward-chaining; skor = (kondisi cocok/total kondisi) * CF; next question = atribut belum terjawab paling sering muncul di rule yang masih mungkin; fallback ke produk terlaris in-stock/budget saat tidak ada rule cocok; simpan riwayat konsultasi.
+- Seeder idempoten database/seeders/ExpertSystemSeeder.php: 6 atribut (acara,gaya,cuaca,budget,warna,preferensi gaya), opsi, 15 rule ke kategori produk nyata (Atasan, Celana, Outer, Aksesori).
+- UI pelanggan/tamu /toko/konsultasi (toko.konsultasi.*): wizard 1 pertanyaan per layar, progress, kembali, mulai ulang, session state; hasil = kesimpulan + confidence %, maks 4 produk (stok>0, budget/kategori), penjelasan "Kenapa rekomendasi ini?", fallback jujur. CTA ditambah di nav toko dan katalog.
+- UI manager admin-only /admin/es/aturan-pakar (admin.es.rules.index/toggle): ringkasan konsultasi + daftar aturan + toggle aktif/nonaktif + 20 riwayat terbaru. Staf 403.
+
+### Tests / Verification
+- Test baru: tests/Feature/ExpertSystemTest.php (guest buka konsultasi, wizard simpan hasil+rekomendasi cocok, fallback saat rule tidak cocok, manager boleh/staf 403).
+- Test lama diupdate (sesuai instruksi label/materi): tests/Feature/EsDashboardTest.php assertion 5 · ES -> 6 · EIS.
+- Targeted: ExpertSystemTest + EsDashboardTest + RouteNamesExistTest + MainPagesRenderTest = PASS (15 tests, 113 assertions).
+- Full suite: php artisan test --compact --no-ansi -> storage/logs/test-full.txt = Tests: 259 passed (1473 assertions), 0 failed. Baseline sebelum Tahap 7: 255 passed (1438 assertions).
+- vendor/bin/pint --dirty --format agent dijalankan.
+
+### Manual commands (NOT run by agent; DB real)
+- php artisan migrate --force
+- php artisan db:seed --class=ExpertSystemSeeder --force
+- php artisan optimize:clear

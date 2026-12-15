@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\EisController as AdminEisController;
 use App\Http\Controllers\Admin\EsController;
 use App\Http\Controllers\Admin\EsExternalFactorController;
+use App\Http\Controllers\Admin\ExpertRuleController;
 use App\Http\Controllers\Admin\KnowledgeController as AdminKnowledgeController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\DemoLoginController;
 use App\Http\Controllers\DssAnalysisController;
 use App\Http\Controllers\DssScoreController;
 use App\Http\Controllers\DssSupplierController;
+use App\Http\Controllers\ExpertConsultationController;
 use App\Http\Controllers\KnowledgeHelpController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\ManagerController;
@@ -44,6 +46,13 @@ Route::post('/toko/keranjang/niat/{product}', [CartController::class, 'intent'])
 // Pusat Bantuan publik (KMS): hanya artikel terbit dengan visibilitas publik.
 Route::get('/bantuan', [KnowledgeHelpController::class, 'index'])->name('kms.help');
 Route::get('/bantuan/{article:slug}', [KnowledgeHelpController::class, 'show'])->name('kms.help.show');
+
+// Expert System - Konsultasi Gaya (guest/pelanggan)
+Route::get('/toko/konsultasi', [ExpertConsultationController::class, 'start'])->name('toko.konsultasi.mulai');
+Route::post('/toko/konsultasi/jawab', [ExpertConsultationController::class, 'answer'])->name('toko.konsultasi.jawab');
+Route::post('/toko/konsultasi/kembali', [ExpertConsultationController::class, 'back'])->name('toko.konsultasi.kembali');
+Route::get('/toko/konsultasi/hasil', [ExpertConsultationController::class, 'result'])->name('toko.konsultasi.hasil');
+Route::post('/toko/konsultasi/ulang', [ExpertConsultationController::class, 'restart'])->name('toko.konsultasi.ulang');
 
 // Halaman Berdasarkan Role (Hanya bisa dibuka jika sudah login)
 Route::middleware(['auth'])->group(function () {
@@ -149,6 +158,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/admin/dss/pemasok/{supplier}/aktif', [DssSupplierController::class, 'toggle'])->name('admin.dss.suppliers.toggle');
         Route::post('/admin/dss/pemasok/{supplier}/penawaran', [DssSupplierController::class, 'storeOffer'])->name('admin.dss.suppliers.offers.store');
         Route::delete('/admin/dss/pemasok/{supplier}/penawaran/{offer}', [DssSupplierController::class, 'destroyOffer'])->name('admin.dss.suppliers.offers.destroy');
+
+        // Expert System (ES) - Aturan Pakar & riwayat konsultasi
+        Route::get('/admin/es/aturan-pakar', [ExpertRuleController::class, 'index'])->name('admin.es.rules.index');
+        Route::post('/admin/es/aturan-pakar/{rule}/toggle', [ExpertRuleController::class, 'toggle'])->name('admin.es.rules.toggle');
 
         // Executive System (ES) - dashboard & data JSON
         Route::get('/admin/es', [EsController::class, 'index'])->name('admin.es');

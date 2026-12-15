@@ -115,22 +115,25 @@
     </div>
 
     <div class="nav-section">
-        <div class="nav-section-label">5 · ES — Dukungan Eksekutif</div>
+        <div class="nav-section-label">5 · ES - Sistem Pakar</div>
         @if($isAdmin)
-            <a href="{{ route('admin.es') }}" class="nav-link {{ $isAdminEs ? 'active' : '' }}">
-                <i class="bi bi-speedometer"></i> Dashboard Eksekutif
+            <a href="{{ route('admin.es.rules.index') }}" class="nav-link {{ request()->routeIs('admin.es.rules.*') ? 'active' : '' }}">
+                <i class="bi bi-magic"></i> Aturan Pakar
             </a>
         @else
             <span class="nav-link disabled text-muted" aria-disabled="true">
-                <i class="bi bi-speedometer"></i> Dashboard Eksekutif
+                <i class="bi bi-magic"></i> Aturan Pakar
                 <span class="badge bg-secondary ms-auto">Manager</span>
             </span>
         @endif
     </div>
 
     <div class="nav-section">
-        <div class="nav-section-label">6 · EIS — Informasi Eksekutif</div>
+        <div class="nav-section-label">6 · EIS - Informasi Eksekutif</div>
         @if($isAdmin)
+            <a href="{{ route('admin.es') }}" class="nav-link {{ $isAdminEs && !request()->routeIs('admin.es.rules.*') ? 'active' : '' }}">
+                <i class="bi bi-speedometer"></i> Dashboard Eksekutif
+            </a>
             <a href="{{ route('admin.eis') }}" class="nav-link {{ $isAdminEis ? 'active' : '' }}">
                 <i class="bi bi-people"></i> EIS Kinerja Staf
             </a>
