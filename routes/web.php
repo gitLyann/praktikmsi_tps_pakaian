@@ -102,6 +102,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['role:staff,admin'])->group(function () {
         Route::get('/staff/dashboard', [StaffController::class, 'index'])->name('staff.dashboard');
         Route::get('/staff/riwayat-stok', [StaffController::class, 'riwayatStok'])->name('staff.riwayat-stok');
+        Route::get('/staff/restock/options/{product}', [StaffController::class, 'restockOptions'])->name('staff.restock.options');
         Route::post('/staff/restock', [StaffController::class, 'storeRestock'])->name('staff.restock.store');
         Route::post('/staff/products', [StaffController::class, 'storeProduct'])->name('staff.products.store');
         // Update master produk oleh Staff (ubah deskripsi, foto, harga, kategori, dll.)
@@ -199,6 +200,9 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['role:staff,admin'])->group(function () {
         Route::get('/master-supplier', [SupplierMasterController::class, 'index'])->name('supplier.master');
         Route::post('/master-supplier', [SupplierMasterController::class, 'store'])->name('supplier.master.store');
+        Route::post('/master-supplier/offers', [SupplierMasterController::class, 'storeOffer'])->name('supplier.master.offers.store');
+        Route::put('/master-supplier/offers/{productSupplier}', [SupplierMasterController::class, 'updateOffer'])->name('supplier.master.offers.update');
+        Route::delete('/master-supplier/offers/{productSupplier}', [SupplierMasterController::class, 'destroyOffer'])->name('supplier.master.offers.destroy');
         Route::put('/master-supplier/{supplier}', [SupplierMasterController::class, 'update'])->name('supplier.master.update');
         Route::delete('/master-supplier/{supplier}', [SupplierMasterController::class, 'destroy'])
             ->middleware('role:admin')

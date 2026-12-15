@@ -100,6 +100,50 @@
 - Updated `todo.md`: added and checked off 2 new tasks
 - Updated `changelog.md`: added Phase 6 comprehensive entry
 
+## 2026-12-15 - Phase 58 (Tahap 6.5): Restock Auto-fill Harga/Lead Time Supplier + Snapshot + HPP
+
+### Tujuan
+- Mengurangi input manual restock: harga satuan & lead time pemasok otomatis terisi dari data master supplier-produk, dengan snapshot persetujuan, validasi selisih harga, ETA, dan dasar KPI laba/margin ES.
+
+### Task 1 (Inventaris, tanpa duplikasi data)
+- Form restock lama (`resources/views/staff/dashboard.blade.php`) mengirim `product_id,jumlah_restock,supplier_id,supplier_price,supplier_lead_time_days,supplier_min_order_qty`; tabel `restock_requests` belum menyimpan snapshot harga/lead time.
+- Master harga/lead time DIPAKAI ULANG dari tabel existing `product_suppliers` (`price,min_order_qty,lead_time_days,is_preferred`, unik `product_id+supplier_id`) + default `suppliers`. Tidak menambah tabel master harga baru.
+- Lead time sudah dipakai `RestockRecommendationService` (avg daily sales, lead-time demand, safety stock, reorder point, recommended qty) dan DSS rekomendasi restock. Prioritas supplier: ranking SAW DSS terbaru -> `is_preferred` -> fallback harga/lead time.
+
+### Perubahan Skema (migration baru, aman; migration lama tidak diubah)
+- `database/migrations/2026_12_14_230531_add_restock_pricing_snapshot_to_restock_requests_table.php`: tambah `supplier_unit_cost`, `supplier_lead_time_days`, `standard_unit_cost`, `supplier_price_note` (snapshot saat pengajuan/approval).
+- `database/migrations/2026_12_14_230531_add_cost_price_to_products_table.php`: tambah `products.cost_price` nullable (HPP/estimasi laba).
+
+### Backend / Logic
+- `app/Http/Controllers/StaffController.php`: endpoint JSON `restockOptions()` (`staff.restock.options`) memuat pemasok aktif yang menjual produk, rekomendasi supplier (SAW DSS -> is_preferred -> harga/lead time), jumlah saran, lead time & harga standar. `storeRestock()` validasi supplier menjual produk, harga >= 0, selisih harga vs standar pada form baru wajib alasan (`supplier_price_note`), simpan snapshot harga/lead time/standar ke `restock_requests`; harga standar master `product_suppliers.price` TIDAK ditimpa oleh form baru (lead time/min order boleh diperbarui). Alur lama tanpa field catatan tetap kompatibel.
+- `app/Http/Controllers/ManagerController.php`: approval memuat supplier; saat approve menyimpan `products.cost_price` dari snapshot `supplier_unit_cost` (jika ada) lalu menambah stok.
+- `app/Services/RestockRecommendationService.php` + `app/Services/DssAnalysisService.php`: pembuatan `RestockRequest` dari DSS menyimpan snapshot `supplier_unit_cost/standard_unit_cost/supplier_lead_time_days` bila offer supplier ditemukan.
+- `app/Models/RestockRequest.php` + `app/Models/Product.php`: field baru di `$fillable`/casts.
+
+### UI (CSS baru hanya di `public/css/la-mamora.css`)
+- `resources/views/staff/dashboard.blade.php`: pilih produk -> muat pemasok yang menjual produk; auto-pilih pemasok "Rekomendasi"; auto-isi harga/lead time/min order/jumlah saran; tampil ETA (hari ini + lead time), total (qty x harga), selisih % vs standar; harga beda dari standar menampilkan peringatan dan mewajibkan catatan alasan; shortcut "Ajukan restock" pada baris stok kritis prefill produk.
+- `resources/views/admin/dashboard.blade.php`: tabel persetujuan menampilkan harga satuan, total, lead time, ETA, selisih vs standar, catatan alasan (fallback aman untuk data lama).
+- `resources/views/partials/riwayat-stok-admin.blade.php`: riwayat/audit trail menampilkan snapshot harga/total/lead time/ETA/selisih/catatan.
+- `resources/views/supplier/master.blade.php` + `SupplierMasterController` + `routes/web.php`: kelola harga standar per produk-pemasok (`supplier.master.offers.store/update/destroy`) dengan konfirmasi inline (tanpa `window.confirm`).
+
+### ES (perubahan kecil, bisa dikerjakan aman)
+- `app/Services/EsService.php` + `resources/views/admin/es.blade.php`: tambah KPI `Laba Kotor (Estimasi)` dan `Margin Kotor (Estimasi)`. Rumus: omzet completed - COGS (`SUM(transaction_details.quantity * COALESCE(products.cost_price,0))`) untuk transaksi selesai pada periode; `cost_price` null dihitung 0 (estimasi, tidak memblokir laporan). Tidak ada migrasi/biaya tambahan di luar `products.cost_price`.
+
+### Data / Seeder / Test
+- `database/seeders/SupplierProductPriceSeeder.php` (baru, idempoten, tidak dijalankan otomatis).
+- Test baru `tests/Feature/RestockAutoFillTest.php`; update `tests/Feature/StaffSupplierOfferTest.php`; tambah assertion laba/margin di `tests/Feature/EsDashboardTest.php`; `ApiRestockSecurityTest` tetap hijau.
+
+### Verifikasi
+- `vendor/bin/pint --dirty --format agent` dijalankan (bersih/fix minor style pada service DSS/restock).
+- Targeted: `RestockAutoFillTest`, `StaffSupplierOfferTest`, `RestockApprovalRedirectTest`, `SupplierMasterTest` = 28 passed (154 assertions). Subset ES/Restock/API = 18 passed (112 assertions).
+- Full suite: `php artisan test --compact --no-ansi` -> `storage/logs/test-full.txt` = `Tests: 249 passed (1418 assertions)` (baseline sebelum 6.5: 241 passed / 1360 assertions, +8 test, 0 failed).
+
+### Manual (DB nyata, TIDAK dijalankan agent)
+- `php artisan migrate --force` (jalankan migration 6.5 baru; termasuk migration KMS bila belum dijalankan).
+- Opsional: `php artisan db:seed --class=SupplierProductPriceSeeder --force`.
+- `php artisan optimize:clear`.
+- Cek: form restock staff (supplier sesuai produk, rekomendasi, auto-fill harga/lead time/jumlah, ETA, total, selisih %, alasan wajib saat beda), tombol "Ajukan restock" dari stok kritis, approval manager menampilkan snapshot harga/total/lead time/ETA/selisih/alasan, cost_price terisi saat approve, KPI laba/margin ES tampil.
+
 ## 2026-09-30 - Phase 7: Refactor Dashboard & Navigasi Staff (Tab-Based)
 ### Model & Backend
 - Created `app/Models/Category.php` - model untuk tabel `categories` (`id`, `name`, timestamps) + relasi `products()` â†’ `hasMany(Product::class)`

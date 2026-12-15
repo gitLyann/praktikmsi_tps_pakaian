@@ -275,13 +275,18 @@
                                             <i class="bi bi-pencil-square me-1"></i>Edit
                                         </a>
                                         @if(Auth::user()->role === 'admin')
-                                            <form method="POST" action="{{ route('supplier.master.destroy', $supplier->id) }}" class="d-inline"
-                                                data-confirm="Hapus pemasok {{ $supplier->name }}?">
+                                            <form method="POST" action="{{ route('supplier.master.destroy', $supplier->id) }}" class="d-inline js-confirm-form">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <button type="button" class="btn btn-sm btn-outline-danger js-confirm-trigger"
+                                                    data-confirm-message="Hapus pemasok {{ $supplier->name }}? Tindakan ini tidak bisa dibatalkan.">
                                                     <i class="bi bi-trash me-1"></i>Hapus
                                                 </button>
+                                                <span class="lm-confirm-inline d-none">
+                                                    <span class="small text-danger me-1">Yakin?</span>
+                                                    <button type="submit" class="btn btn-sm btn-danger">Ya, hapus</button>
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary js-confirm-cancel">Batal</button>
+                                                </span>
                                             </form>
                                         @endif
                                     </td>
@@ -293,16 +298,133 @@
             @endif
         </div>
     </div>
+
+    @if($editing)
+    {{-- ============================ HARGA STANDAR PER PRODUK ============================ --}}
+    <div class="card shadow-sm border-0 mt-4">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="lm-section-title mb-0"><i class="bi bi-tags me-2"></i>Harga Standar Produk — {{ $editing->name }}</h5>
+            <span class="lm-badge lm-badge-neutral">{{ $editing->productSuppliers->count() }} produk</span>
+        </div>
+        <div class="card-body">
+            <p class="text-muted small mb-3">
+                Harga standar per pemasok per produk dipakai sebagai acuan form pengajuan restock (auto-fill) dan perbandingan selisih harga.
+                Sumber data: <code>product_suppliers</code> (unik pemasok+produk). Lead time di sini adalah lead time default pemasok untuk produk tersebut.
+            </p>
+
+            <form method="POST" action="{{ route('supplier.master.offers.store') }}" class="row g-2 align-items-end mb-4">
+                @csrf
+                <input type="hidden" name="supplier_id" value="{{ $editing->id }}">
+                <div class="col-12 col-md-4">
+                    <label class="form-label" for="offerProduct">Produk</label>
+                    <select class="form-select" id="offerProduct" name="product_id" required>
+                        <option value="">-- Pilih produk --</option>
+                        @foreach($products as $productOption)
+                            <option value="{{ $productOption->id }}">{{ $productOption->name }}{{ $productOption->category ? ' ('.$productOption->category->name.')' : '' }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="offerPrice">Harga Standar (Rp)</label>
+                    <input type="number" min="0" step="0.01" class="form-control" id="offerPrice" name="price" required>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="offerLeadTime">Lead Time (hari)</label>
+                    <input type="number" min="1" max="365" class="form-control" id="offerLeadTime" name="lead_time_days" value="{{ $editing->lead_time_days }}" required>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label" for="offerMoq">MOQ (pcs)</label>
+                    <input type="number" min="1" class="form-control" id="offerMoq" name="min_order_qty" value="{{ $editing->min_order_qty }}" required>
+                </div>
+                <div class="col-6 col-md-2">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="offerPreferred" name="is_preferred" value="1">
+                        <label class="form-check-label" for="offerPreferred">Pemasok utama</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-plus-lg me-1"></i>Simpan</button>
+                </div>
+            </form>
+
+            @if($editing->productSuppliers->isEmpty())
+                <x-ui.empty-state icon="bi bi-tag" title="Belum ada harga standar produk" description="Tambahkan produk yang dijual pemasok ini agar form restock bisa auto-fill." />
+            @else
+                <div class="lm-table-wrap">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Produk</th>
+                                <th class="text-end">Harga Standar</th>
+                                <th class="text-end">Lead Time</th>
+                                <th class="text-end">MOQ</th>
+                                <th class="text-center">Utama</th>
+                                <th class="text-end">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($editing->productSuppliers->sortBy(fn ($o) => $o->product?->name) as $offer)
+                                <tr>
+                                    <td>{{ $offer->product?->name ?? 'Produk #'.$offer->product_id }}</td>
+                                    <td class="text-end">
+                                        <input form="offer-update-{{ $offer->id }}" type="number" min="0" step="0.01" name="price" value="{{ (float) $offer->price }}" class="form-control form-control-sm lm-input-narrow ms-auto" required>
+                                    </td>
+                                    <td class="text-end" style="width:110px;">
+                                        <input form="offer-update-{{ $offer->id }}" type="number" min="1" max="365" name="lead_time_days" value="{{ (int) $offer->lead_time_days }}" class="form-control form-control-sm" required>
+                                    </td>
+                                    <td class="text-end" style="width:100px;">
+                                        <input form="offer-update-{{ $offer->id }}" type="number" min="1" name="min_order_qty" value="{{ (int) $offer->min_order_qty }}" class="form-control form-control-sm" required>
+                                    </td>
+                                    <td class="text-center" style="width:80px;">
+                                        <input form="offer-update-{{ $offer->id }}" class="form-check-input" type="checkbox" name="is_preferred" value="1" @checked($offer->is_preferred)>
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <form id="offer-update-{{ $offer->id }}" method="POST" action="{{ route('supplier.master.offers.update', $offer) }}" class="d-inline">
+                                            @csrf
+                                            @method('PUT')
+                                            <button type="submit" class="btn btn-sm btn-outline-primary">Simpan</button>
+                                        </form>
+                                        <form method="POST" action="{{ route('supplier.master.offers.destroy', $offer) }}" class="d-inline js-confirm-form">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="button" class="btn btn-sm btn-outline-danger js-confirm-trigger" data-confirm-message="Hapus harga standar produk ini dari pemasok?">Hapus</button>
+                                            <span class="lm-confirm-inline d-none">
+                                                <button type="submit" class="btn btn-sm btn-danger">Ya</button>
+                                                <button type="button" class="btn btn-sm btn-outline-secondary js-confirm-cancel">Batal</button>
+                                            </span>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </div>
+    @endif
 @endsection
 
 @push('scripts')
 @once
 <script>
-    document.querySelectorAll('form[data-confirm]').forEach((form) => {
-        form.addEventListener('submit', (event) => {
-            if (!window.confirm(form.dataset.confirm)) {
-                event.preventDefault();
-            }
+    // Konfirmasi inline (tanpa window.confirm bawaan browser).
+    document.querySelectorAll('.js-confirm-trigger').forEach((button) => {
+        button.addEventListener('click', () => {
+            const form = button.closest('.js-confirm-form');
+            if (!form) return;
+            button.classList.add('d-none');
+            const panel = form.querySelector('.lm-confirm-inline');
+            if (panel) panel.classList.remove('d-none');
+        });
+    });
+
+    document.querySelectorAll('.js-confirm-cancel').forEach((button) => {
+        button.addEventListener('click', () => {
+            const form = button.closest('.js-confirm-form');
+            if (!form) return;
+            const trigger = form.querySelector('.js-confirm-trigger');
+            const panel = form.querySelector('.lm-confirm-inline');
+            if (trigger) trigger.classList.remove('d-none');
+            if (panel) panel.classList.add('d-none');
         });
     });
 </script>

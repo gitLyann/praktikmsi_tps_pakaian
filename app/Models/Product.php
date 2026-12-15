@@ -21,7 +21,14 @@ class Product extends Model
         'image',
         'description',
         'price',
+        'cost_price',
         'stock',
+    ];
+
+    protected $casts = [
+        'price' => 'float',
+        'cost_price' => 'float',
+        'stock' => 'integer',
     ];
 
     // Relasi ke Kategori

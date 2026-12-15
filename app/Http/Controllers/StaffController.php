@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\DssRun;
 use App\Models\Product;
 use App\Models\ProductSupplier;
 use App\Models\RestockRequest;
 use App\Models\Supplier;
+use App\Services\RestockRecommendationService;
 use App\Support\HandlesProductImage;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +26,7 @@ class StaffController extends Controller
     {
         $criticalThreshold = 5;
 
-        $products = Product::with('category')->orderBy('id')->get();
+        $products = Product::with(['category', 'productSuppliers.supplier'])->orderBy('id')->get();
         $topProducts = $products->take(5);
         $categories = Category::orderBy('name')->get();
 
@@ -34,6 +37,19 @@ class StaffController extends Controller
         $totalProduk = $products->count();
         $stokKritis = $products->where('stock', '<=', $criticalThreshold)->count();
         $restockPending = RestockRequest::where('status', 'pending')->count();
+
+        // Saran jumlah restock per produk (untuk pintasan Monitoring Stok).
+        $restockSuggestions = app(RestockRecommendationService::class)->analyze(
+            $products,
+            RestockRecommendationService::ANALYSIS_DAYS,
+            $this->latestSupplierRanking()
+        )['items']->mapWithKeys(fn ($item) => [
+            $item['product']->id => [
+                'recommended_qty' => max(1, (int) $item['recommended_qty']),
+                'recommended_supplier_id' => $item['supplier']?->id,
+                'needs_restock' => (bool) $item['needs_restock'],
+            ],
+        ]);
 
         $recentRestocks = RestockRequest::with(['product', 'employee'])
             ->latest()
@@ -84,6 +100,7 @@ class StaffController extends Controller
             'pendingRestocks',
             'allRestocks',
             'riwayatStok',
+            'restockSuggestions',
             'totalProduk',
             'stokKritis',
             'restockPending',
@@ -194,6 +211,70 @@ class StaffController extends Controller
             ->with('success', 'Produk berhasil diperbarui: '.$product->name.'.');
     }
 
+    /**
+     * Data pendukung form restock: pemasok yang menjual produk + harga standar,
+     * rekomendasi supplier (SAW DSS -> is_preferred -> harga terendah), dan
+     * jumlah saran dari RestockRecommendationService.
+     */
+    public function restockOptions(Product $product): JsonResponse
+    {
+        $offers = ProductSupplier::query()
+            ->with('supplier:id,name,code,lead_time_days,min_order_qty,is_active')
+            ->where('product_id', $product->id)
+            ->whereHas('supplier', fn ($q) => $q->where('is_active', true))
+            ->get();
+
+        $ranking = $this->latestSupplierRanking();
+        $recommendation = app(RestockRecommendationService::class)->analyze(
+            Product::query()->whereKey($product->id)->with('productSuppliers.supplier')->get(),
+            RestockRecommendationService::ANALYSIS_DAYS,
+            $ranking
+        );
+        $item = $recommendation['items']->first();
+        $recommendedSupplier = is_array($item) ? ($item['supplier'] ?? null) : null;
+        $recommendedSupplierId = $recommendedSupplier?->id;
+
+        // Fallback rekomendasi bila service tidak memilih (mis. tanpa offer ranking):
+        // is_preferred lalu harga terendah.
+        if (! $recommendedSupplierId && $offers->isNotEmpty()) {
+            $recommendedSupplierId = ($offers->firstWhere('is_preferred', true)
+                ?? $offers->sortBy(fn ($o) => [(float) $o->price, (int) $o->lead_time_days])->first())
+                ?->supplier_id;
+        }
+
+        $supplierOptions = $offers->map(function (ProductSupplier $offer) use ($recommendedSupplierId) {
+            $isRecommended = (int) $offer->supplier_id === (int) $recommendedSupplierId;
+
+            return [
+                'id' => $offer->supplier_id,
+                'name' => $offer->supplier?->name,
+                'code' => $offer->supplier?->code,
+                'label' => trim(($offer->supplier?->name ?? 'Supplier').' ('.($offer->supplier?->code ?? '-').')')
+                    .($isRecommended ? ' — Rekomendasi' : ''),
+                'unit_cost' => (float) $offer->price,
+                'lead_time_days' => (int) ($offer->lead_time_days ?: ($offer->supplier?->lead_time_days ?: 7)),
+                'min_order_qty' => (int) ($offer->min_order_qty ?: ($offer->supplier?->min_order_qty ?: 1)),
+                'is_preferred' => (bool) $offer->is_preferred,
+                'is_recommended' => $isRecommended,
+            ];
+        })->sortBy(fn ($o) => [$o['is_recommended'] ? 0 : 1, $o['is_preferred'] ? 0 : 1, $o['unit_cost']])->values();
+
+        $recommendedQty = is_array($item) ? (int) ($item['recommended_qty'] ?? 1) : 1;
+        $needsRestock = is_array($item) ? (bool) ($item['needs_restock'] ?? false) : false;
+
+        return response()->json([
+            'product' => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'stock' => (int) $product->stock,
+            ],
+            'suppliers' => $supplierOptions,
+            'recommended_supplier_id' => $recommendedSupplierId,
+            'recommended_qty' => max(1, $recommendedQty),
+            'needs_restock' => $needsRestock,
+        ]);
+    }
+
     // Memproses pengajuan restock dari formulir web (OAS Function - Staff)
     public function storeRestock(Request $request)
     {
@@ -206,8 +287,9 @@ class StaffController extends Controller
                 Rule::exists('suppliers', 'id')->where(fn ($query) => $query->where('is_active', true)),
             ],
             'supplier_price' => 'nullable|numeric|min:0',
-            'supplier_lead_time_days' => 'nullable|integer|min:1|max:60',
+            'supplier_lead_time_days' => 'nullable|integer|min:1|max:365',
             'supplier_min_order_qty' => 'nullable|integer|min:1',
+            'supplier_price_note' => 'nullable|string|max:1000',
         ]);
 
         $employee = Auth::user()?->employee;
@@ -217,18 +299,75 @@ class StaffController extends Controller
         }
 
         $product = Product::findOrFail($data['product_id']);
+        $offer = null;
+        $standardCost = null;
+        $submittedCost = null;
+        $priceChanged = false;
+        $note = trim((string) ($data['supplier_price_note'] ?? ''));
+        $noteFieldPresent = $request->exists('supplier_price_note');
 
-        DB::transaction(function () use ($product, $data, $employee) {
-            // Simpan ofertas pemasok (harga beli, lead time, minimal order) supaya
-            // rekomendasi restock DSS memakai data yang sama.
-            $this->syncSupplierOffer($product, $data);
+        if (! empty($data['supplier_id'])) {
+            $offer = ProductSupplier::query()
+                ->where('product_id', $product->id)
+                ->where('supplier_id', $data['supplier_id'])
+                ->first();
+
+            // Validasi server: pemasok harus menjual produk tsb.
+            if (! $offer) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['supplier_id' => 'Pemasok yang dipilih tidak menjual produk ini. Pilih pemasok dari daftar produk.']);
+            }
+
+            $standardCost = (float) $offer->price;
+            $submittedCost = array_key_exists('supplier_price', $data) && $data['supplier_price'] !== null
+                ? (float) $data['supplier_price']
+                : $standardCost;
+            $priceChanged = abs($submittedCost - $standardCost) > 0.00001;
+
+            // Wajibkan alasan saat form baru (field ada) dan harga diubah dari standar.
+            if ($priceChanged && $noteFieldPresent && $note === '') {
+                return back()
+                    ->withInput()
+                    ->withErrors(['supplier_price_note' => 'Harga diubah dari harga standar. Isi catatan alasan perubahan harga.']);
+            }
+        }
+
+        DB::transaction(function () use ($product, $data, $employee, $offer, $standardCost, $submittedCost, $priceChanged, $note, $noteFieldPresent) {
+            if ($offer !== null) {
+                // Master harga standar (price) dipertahankan sebagai acuan.
+                // Form baru (punya field catatan alasan) menyimpan harga aktual sebagai snapshot,
+                // bukan menimpa master. Alur lama tanpa field catatan tetap kompatibel.
+                $offerPayload = [
+                    'lead_time_days' => (int) ($data['supplier_lead_time_days'] ?? $offer->lead_time_days ?? 7),
+                    'min_order_qty' => (int) ($data['supplier_min_order_qty'] ?? $offer->min_order_qty ?? 1),
+                ];
+                if (! $noteFieldPresent && $submittedCost !== null) {
+                    $offerPayload['price'] = $submittedCost;
+                }
+                $offer->update($offerPayload);
+            } else {
+                // Kompatibilitas alur lama / belum ada master: simpan penawaran.
+                $this->syncSupplierOffer($product, $data);
+                $offer = ProductSupplier::query()
+                    ->where('product_id', $product->id)
+                    ->where('supplier_id', $data['supplier_id'] ?? null)
+                    ->first();
+                $standardCost = $standardCost ?? ($offer ? (float) $offer->price : $submittedCost);
+            }
 
             RestockRequest::create([
-                'product_id' => $data['product_id'],
+                'product_id' => $product->id,
                 'employee_id' => $employee->id,
-                'jumlah_restock' => $data['jumlah_restock'],
+                'jumlah_restock' => (int) $data['jumlah_restock'],
                 'status' => 'pending',
                 'supplier_id' => $data['supplier_id'] ?? null,
+                // Snapshot harga/lead time saat pengajuan (riwayat approval tetap stabil).
+                'supplier_unit_cost' => $submittedCost,
+                'supplier_lead_time_days' => isset($data['supplier_lead_time_days']) ? (int) $data['supplier_lead_time_days'] : null,
+                'standard_unit_cost' => $standardCost,
+                'supplier_price_note' => $note !== '' ? $note : null,
+                'catatan' => $priceChanged ? 'Harga pengajuan berbeda dari harga standar supplier.' : null,
             ]);
         });
 
@@ -237,6 +376,36 @@ class StaffController extends Controller
         return redirect()
             ->to(route('staff.dashboard').'#pengajuan-restock')
             ->with('success', 'Pengajuan restock barang berhasil dikirim ke Manager!');
+    }
+
+    /**
+     * Ranking pemasok terbaru dari run SAW tersimpan (peringkat 1 = terbaik).
+     *
+     * @return array<int,int>|null
+     */
+    private function latestSupplierRanking(): ?array
+    {
+        $run = DssRun::query()
+            ->where('type', 'saw')
+            ->where('status', 'completed')
+            ->latest('id')
+            ->first();
+
+        if (! $run) {
+            return null;
+        }
+
+        $ranking = data_get($run->payload, 'saw.ranking', []);
+        if (! is_array($ranking) || $ranking === []) {
+            return null;
+        }
+
+        $map = [];
+        foreach (array_values($ranking) as $index => $supplierId) {
+            $map[(int) $supplierId] = $index + 1;
+        }
+
+        return $map;
     }
 
     /**

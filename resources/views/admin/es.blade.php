@@ -13,6 +13,8 @@
         ['key' => 'cancellation_rate', 'label' => 'Pembatalan', 'drill' => 'cancelled_orders'],
         ['key' => 'critical_stock', 'label' => 'Stok Kritis', 'drill' => 'stock'],
         ['key' => 'pending_restock', 'label' => 'Restock Pending', 'drill' => 'stock'],
+        ['key' => 'gross_profit', 'label' => 'Laba Kotor (Est.)', 'drill' => 'revenue'],
+        ['key' => 'gross_margin', 'label' => 'Margin Kotor (Est.)', 'drill' => 'revenue'],
     ];
 @endphp
 

@@ -7,6 +7,7 @@ use App\Models\DssRestockRecommendation;
 use App\Models\DssRun;
 use App\Models\DssSupplierScore;
 use App\Models\Employee;
+use App\Models\ProductSupplier;
 use App\Models\RestockRequest;
 use App\Models\Supplier;
 use App\Models\User;
@@ -265,6 +266,17 @@ class DssAnalysisService
                     $catatan
                 );
             } else {
+                $offer = null;
+                if ($item['supplier_id']) {
+                    $offer = ProductSupplier::query()
+                        ->where('product_id', $productId)
+                        ->where('supplier_id', $item['supplier_id'])
+                        ->first();
+                }
+
+                $standard = $offer ? (float) $offer->price : null;
+                $leadTime = $offer?->lead_time_days ?? $item['lead_time_days'] ?? null;
+
                 $restockRequest = RestockRequest::create([
                     'product_id' => $productId,
                     'employee_id' => $this->employeeIdFor($actor),
@@ -273,6 +285,9 @@ class DssAnalysisService
                     'catatan' => $catatan,
                     'supplier_id' => $item['supplier_id'],
                     'dss_run_id' => $run->id,
+                    'supplier_unit_cost' => $standard,
+                    'standard_unit_cost' => $standard,
+                    'supplier_lead_time_days' => $leadTime ? (int) $leadTime : null,
                 ]);
             }
 

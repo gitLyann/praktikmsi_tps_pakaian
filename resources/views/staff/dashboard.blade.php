@@ -191,6 +191,7 @@
                             </thead>
                             <tbody>
                                 @forelse($products as $product)
+                                    @php $suggestion = $restockSuggestions[$product->id] ?? null; @endphp
                                     <tr data-product-row data-search="{{ strtolower(trim($product->name . ' ' . ($product->category->name ?? '') . ' ' . ($product->type ?? '') . ' ' . ($product->size ?? '') . ' ' . ($product->color ?? ''))) }}">
                                         <td>{{ $product->id }}</td>
                                         <td class="fw-semibold">{{ $product->name }}</td>
@@ -243,6 +244,15 @@
                                                     data-gambar="{{ $product->image_url ?? '' }}">
                                                 <i class="bi bi-pencil-square me-1"></i>Edit
                                             </button>
+                                            @if($product->stock <= $criticalThreshold)
+                                                <a href="{{ route('staff.dashboard', ['produk' => $product->id, 'qty' => $suggestion['recommended_qty'] ?? max(1, $criticalThreshold - (int) $product->stock + 1)]) }}#pengajuan-restock"
+                                                    class="btn btn-warning btn-sm ms-1 js-restock-shortcut"
+                                                    data-product-id="{{ $product->id }}"
+                                                    data-qty="{{ $suggestion['recommended_qty'] ?? max(1, $criticalThreshold - (int) $product->stock + 1) }}"
+                                                    title="Ajukan restock untuk {{ $product->name }}">
+                                                    <i class="bi bi-cart-plus me-1"></i>Ajukan restock
+                                                </a>
+                                            @endif
                                         </td>
                                     </tr>
                                 @empty
@@ -270,53 +280,66 @@
                             <i class="bi bi-plus-square me-2"></i>Form Pengajuan Restock Barang (OAS)
                         </div>
                         <div class="card-body">
-                            <form action="{{ route('staff.restock.store') }}" method="POST">
+                            <form action="{{ route('staff.restock.store') }}" method="POST" id="restockForm"
+                                data-options-url-template="{{ route('staff.restock.options', ['product' => '__ID__']) }}">
                                 @csrf
                                 <div class="mb-3">
                                     <label for="product_id" class="form-label">Pilih Produk</label>
                                     <select name="product_id" id="product_id" class="form-select" required>
                                         <option value="">-- Pilih Barang --</option>
                                         @foreach($products as $product)
-                                            <option value="{{ $product->id }}" @selected(request()->integer('produk') === $product->id)>{{ $product->name }} (Stok Saat Ini: {{ $product->stock }})</option>
+                                            <option value="{{ $product->id }}" @selected((int) old('product_id', request()->integer('produk')) === $product->id)>{{ $product->name }} (Stok Saat Ini: {{ $product->stock }})</option>
                                         @endforeach
                                     </select>
-                                    <div class="form-text">Belum ada produknya? Tambahkan master produk baru lewat card di bawah halaman ini.</div>
+                                    <div class="form-text">Pilih produk dulu; daftar pemasok akan otomatis menyesuaikan produk ini.</div>
                                 </div>
                                 <div class="mb-3">
                                     <label for="jumlah_restock" class="form-label">Jumlah Restock (Qty)</label>
-                                    <input type="number" name="jumlah_restock" id="jumlah_restock" class="form-control" min="1" placeholder="Masukkan jumlah" required>
+                                    <input type="number" name="jumlah_restock" id="jumlah_restock" class="form-control" min="1" placeholder="Masukkan jumlah" value="{{ old('jumlah_restock', request('qty')) }}" required>
+                                    <div class="form-text" id="restockQtyHint">Jumlah default akan diisi dari rekomendasi restock (safety stock/reorder point) bila tersedia.</div>
                                 </div>
                                 <div class="mb-3">
                                     <label for="supplier_id" class="form-label">Pilih Supplier</label>
-                                    <select name="supplier_id" id="supplier_id" class="form-select">
-                                        <option value="">-- Belum Ditentukan --</option>
-                                        @foreach($suppliers as $supplier)
-                                            <option value="{{ $supplier->id }}" @selected((int) old('supplier_id') === $supplier->id)>
-                                                {{ $supplier->name }} ({{ $supplier->code }})
-                                            </option>
-                                        @endforeach
+                                    <select name="supplier_id" id="supplier_id" class="form-select" required>
+                                        <option value="">-- Pilih produk dulu --</option>
                                     </select>
-                                    <div class="form-text">
-                                        Data harga beli, lead time, dan minimal order disimpan sebagai penawaran
-                                        pemasok untuk produk ini. Belum ada suppliernya?
-                                        <a href="{{ route('supplier.master') }}" target="_blank" rel="noopener">Tambah di Master Supplier</a>.
+                                    <div class="form-text" id="supplierHint">
+                                        Supplier yang ditampilkan hanya yang menjual produk terpilih. Label <strong>Rekomendasi</strong> dipilih otomatis (prioritas skor V DSS SAW terbaru, lalu pemasok utama, lalu harga terendah).
+                                        Belum ada suppliernya? <a href="{{ route('supplier.master') }}" target="_blank" rel="noopener">Tambah di Master Supplier</a>.
                                     </div>
                                 </div>
                                 <div class="row g-3 mb-3">
                                     <div class="col-12 col-sm-6">
                                         <label for="supplier_price" class="form-label">Harga Beli (Rp)</label>
-                                        <input type="number" name="supplier_price" id="supplier_price" class="form-control" min="0" step="1"
-                                            value="{{ old('supplier_price') }}" placeholder="0">
+                                        <input type="number" name="supplier_price" id="supplier_price" class="form-control" min="0" step="0.01"
+                                            value="{{ old('supplier_price') }}" placeholder="0" required>
+                                        <div class="form-text">Auto-isi dari harga standar supplier-produk. Bisa diubah manual.</div>
                                     </div>
                                     <div class="col-12 col-sm-6">
                                         <label for="supplier_lead_time_days" class="form-label">Lead Time (hari)</label>
-                                        <input type="number" name="supplier_lead_time_days" id="supplier_lead_time_days" class="form-control" min="1" max="60"
-                                            value="{{ old('supplier_lead_time_days', 7) }}">
+                                        <input type="number" name="supplier_lead_time_days" id="supplier_lead_time_days" class="form-control" min="1" max="365"
+                                            value="{{ old('supplier_lead_time_days', 7) }}" required>
+                                        <div class="form-text">Lead time = perkiraan lama pengiriman barang sejak pengajuan sampai barang tiba (hari).</div>
                                     </div>
                                     <div class="col-12 col-sm-6">
                                         <label for="supplier_min_order_qty" class="form-label">Minimal Order (pcs)</label>
                                         <input type="number" name="supplier_min_order_qty" id="supplier_min_order_qty" class="form-control" min="1"
                                             value="{{ old('supplier_min_order_qty', 10) }}">
+                                    </div>
+                                    <div class="col-12 col-sm-6">
+                                        <label class="form-label">Perkiraan Tiba</label>
+                                        <div class="form-control bg-light" id="restockEtaPreview" aria-live="polite">-</div>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Total Biaya Restock</label>
+                                        <div class="form-control bg-light fw-semibold" id="restockTotalPreview" aria-live="polite">Rp 0</div>
+                                        <div class="form-text">Total = jumlah restock x harga satuan.</div>
+                                    </div>
+                                    <div class="col-12 d-none" id="priceDiffWrap">
+                                        <div class="alert alert-warning py-2 mb-2 small" id="priceDiffNotice"></div>
+                                        <label for="supplier_price_note" class="form-label">Catatan Alasan Perubahan Harga <span class="text-danger">*</span></label>
+                                        <textarea name="supplier_price_note" id="supplier_price_note" class="form-control" rows="2" maxlength="1000" placeholder="Contoh: harga naik dari pemasok karena bahan baku naik.">{{ old('supplier_price_note') }}</textarea>
+                                        <div class="form-text">Wajib diisi bila harga pengajuan berbeda dari harga standar supplier.</div>
                                     </div>
                                 </div>
                                 <button type="submit" class="btn btn-warning w-100 fw-bold"><i class="bi bi-send me-2"></i>Kirim Pengajuan ke Manager</button>
@@ -1080,6 +1103,158 @@
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape' && !lihatOverlay.hidden) closeLihatOverlay();
             });
+        })();
+
+        // Form pengajuan restock: auto-filter supplier per produk + auto-fill harga/lead time.
+        (function () {
+            const form = document.getElementById('restockForm');
+            if (!form) return;
+
+            const product = document.getElementById('product_id');
+            const qty = document.getElementById('jumlah_restock');
+            const supplier = document.getElementById('supplier_id');
+            const price = document.getElementById('supplier_price');
+            const leadTime = document.getElementById('supplier_lead_time_days');
+            const minOrder = document.getElementById('supplier_min_order_qty');
+            const note = document.getElementById('supplier_price_note');
+            const totalPreview = document.getElementById('restockTotalPreview');
+            const etaPreview = document.getElementById('restockEtaPreview');
+            const diffWrap = document.getElementById('priceDiffWrap');
+            const diffNotice = document.getElementById('priceDiffNotice');
+            const qtyHint = document.getElementById('restockQtyHint');
+            const optionsUrlTemplate = form.dataset.optionsUrlTemplate;
+            const oldSupplierId = @json((string) old('supplier_id', ''));
+            const oldPrice = @json(old('supplier_price'));
+            const oldLeadTime = @json(old('supplier_lead_time_days'));
+            const oldQty = @json(old('jumlah_restock', request('qty')));
+            const oldNote = @json(old('supplier_price_note', ''));
+            let supplierMap = {};
+            let standardCost = null;
+            let initialLoad = true;
+
+            const rupiah = (value) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
+            const toNumber = (value) => {
+                const n = Number(value);
+                return Number.isFinite(n) ? n : 0;
+            };
+
+            const calcTotal = () => {
+                const total = toNumber(qty.value) * toNumber(price.value);
+                totalPreview.textContent = rupiah(total);
+
+                const days = parseInt(leadTime.value || '0', 10);
+                if (days > 0) {
+                    const eta = new Date();
+                    eta.setDate(eta.getDate() + days);
+                    etaPreview.textContent = eta.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) + ' (' + days + ' hari)';
+                } else {
+                    etaPreview.textContent = '-';
+                }
+
+                const selected = supplierMap[String(supplier.value)] || null;
+                standardCost = selected ? toNumber(selected.unit_cost) : null;
+                const current = toNumber(price.value);
+                const changed = standardCost !== null && Math.abs(current - standardCost) > 0.00001;
+                diffWrap.classList.toggle('d-none', !changed);
+                note.required = changed;
+                if (changed) {
+                    const diff = current - standardCost;
+                    const pct = standardCost > 0 ? ((diff / standardCost) * 100) : 0;
+                    const sign = diff > 0 ? '+' : '';
+                    diffNotice.textContent = 'Harga berbeda dari standar (' + rupiah(standardCost) + '): ' + sign + rupiah(diff) + ' (' + sign + pct.toFixed(2) + '%). Isi alasan perubahan harga.';
+                } else if (!note.value) {
+                    note.required = false;
+                }
+            };
+
+            const fillSupplierFields = (force = false) => {
+                const selected = supplierMap[String(supplier.value)] || null;
+                if (!selected) {
+                    standardCost = null;
+                    calcTotal();
+                    return;
+                }
+                if (force || !price.value) price.value = selected.unit_cost;
+                if (force || !leadTime.value) leadTime.value = selected.lead_time_days;
+                if (force || !minOrder.value) minOrder.value = selected.min_order_qty;
+                standardCost = toNumber(selected.unit_cost);
+                calcTotal();
+            };
+
+            const loadOptions = async () => {
+                const productId = product.value;
+                supplier.innerHTML = '<option value="">-- Pilih produk dulu --</option>';
+                supplierMap = {};
+                if (!productId) { calcTotal(); return; }
+
+                supplier.innerHTML = '<option value="">Memuat pemasok...</option>';
+                try {
+                    const response = await fetch(optionsUrlTemplate.replace('__ID__', productId), {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    const data = await response.json();
+                    const suppliers = Array.isArray(data.suppliers) ? data.suppliers : [];
+                    supplier.innerHTML = suppliers.length
+                        ? '<option value="">-- Pilih Supplier --</option>'
+                        : '<option value="">Belum ada pemasok untuk produk ini</option>';
+                    suppliers.forEach((item) => {
+                        supplierMap[String(item.id)] = item;
+                        const option = document.createElement('option');
+                        option.value = String(item.id);
+                        option.textContent = item.label;
+                        option.dataset.unitCost = item.unit_cost;
+                        option.dataset.leadTime = item.lead_time_days;
+                        option.dataset.minOrder = item.min_order_qty;
+                        supplier.appendChild(option);
+                    });
+
+                    const preferred = oldSupplierId && supplierMap[oldSupplierId]
+                        ? oldSupplierId
+                        : (data.recommended_supplier_id ? String(data.recommended_supplier_id) : '');
+                    if (preferred && supplierMap[preferred]) supplier.value = preferred;
+
+                    if (initialLoad && oldQty) {
+                        qty.value = oldQty;
+                    } else if (!qty.value || toNumber(qty.value) < 1) {
+                        qty.value = data.recommended_qty || 1;
+                    }
+                    qtyHint.textContent = data.recommended_qty
+                        ? 'Jumlah saran: ' + data.recommended_qty + ' pcs (berdasarkan rata-rata penjualan, lead time, dan safety stock).'
+                        : 'Jumlah default akan diisi dari rekomendasi restock bila tersedia.';
+
+                    if (initialLoad && oldPrice !== null && oldPrice !== '') price.value = oldPrice;
+                    if (initialLoad && oldLeadTime !== null && oldLeadTime !== '') leadTime.value = oldLeadTime;
+                    if (initialLoad && oldNote) note.value = oldNote;
+                    fillSupplierFields(!(initialLoad && (oldPrice !== null && oldPrice !== '')));
+                    initialLoad = false;
+                } catch (e) {
+                    supplier.innerHTML = '<option value="">Gagal memuat pemasok</option>';
+                    calcTotal();
+                }
+            };
+
+            product.addEventListener('change', () => { initialLoad = false; price.value = ''; leadTime.value = ''; loadOptions(); });
+            supplier.addEventListener('change', () => fillSupplierFields(true));
+            [qty, price, leadTime].forEach((el) => el.addEventListener('input', calcTotal));
+            document.querySelectorAll('.js-restock-shortcut').forEach((link) => {
+                link.addEventListener('click', (e) => {
+                    const pid = link.dataset.productId;
+                    const q = link.dataset.qty;
+                    if (!pid) return;
+                    e.preventDefault();
+                    product.value = pid;
+                    qty.value = q || 1;
+                    initialLoad = false;
+                    window.location.hash = '#pengajuan-restock';
+                    history.replaceState(null, '', link.getAttribute('href'));
+                    loadOptions().then(() => {
+                        document.getElementById('restockForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    });
+                });
+            });
+
+            if (product.value) loadOptions();
+            calcTotal();
         })();
     </script>
 @endpush

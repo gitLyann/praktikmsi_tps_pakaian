@@ -407,8 +407,13 @@
                         <thead class="table-light">
                             <tr>
                                 <th>Tanggal</th>
-                                <th>Produk</th>
-                                <th>Jumlah</th>
+                                <th>Produk / Pengaju</th>
+                                <th>Supplier</th>
+                                <th class="text-end">Qty</th>
+                                <th class="text-end">Harga Satuan</th>
+                                <th class="text-end">Total</th>
+                                <th>Lead Time / ETA</th>
+                                <th>Selisih vs Standar</th>
                                 <th>Status</th>
                                 <th>Aksi</th>
                             </tr>
@@ -417,8 +422,54 @@
                             @forelse($restockRequests as $req)
                                 <tr>
                                     <td>{{ $req->created_at?->format('d/m/Y H:i') ?? '-' }}</td>
-                                    <td>{{ $req->product->name ?? 'Produk N/A' }}</td>
-                                    <td>{{ $req->jumlah_restock }} pcs</td>
+                                    <td>
+                                        <span class="fw-semibold">{{ $req->product->name ?? 'Produk N/A' }}</span>
+                                        <small class="text-muted d-block">Oleh: {{ $req->employee->name ?? 'Unknown' }}</small>
+                                        @if($req->supplier_price_note)
+                                            <small class="d-block mt-1 text-warning-emphasis"><i class="bi bi-chat-left-text me-1"></i>{{ $req->supplier_price_note }}</small>
+                                        @endif
+                                    </td>
+                                    <td>{{ $req->supplier->name ?? '-' }}</td>
+                                    <td class="text-end">{{ $req->jumlah_restock }} pcs</td>
+                                    <td class="text-end">
+                                        @if($req->display_unit_cost !== null)
+                                            Rp {{ number_format((float) $req->display_unit_cost, 0, ',', '.') }}
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-end fw-semibold">
+                                        @if($req->display_total_cost !== null)
+                                            Rp {{ number_format((float) $req->display_total_cost, 0, ',', '.') }}
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if($req->supplier_lead_time_days)
+                                            <span class="d-block">{{ (int) $req->supplier_lead_time_days }} hari</span>
+                                            <small class="text-muted">ETA: {{ $req->display_eta?->format('d/m/Y') ?? '-' }}</small>
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if($req->display_diff !== null)
+                                            @if(abs((float) $req->display_diff) < 0.00001)
+                                                <span class="badge bg-success-subtle text-success border">Sesuai standar</span>
+                                            @else
+                                                <span class="badge {{ $req->display_diff > 0 ? 'bg-danger-subtle text-danger' : 'bg-info-subtle text-info' }} border">
+                                                    {{ $req->display_diff > 0 ? '+' : '' }}Rp {{ number_format((float) $req->display_diff, 0, ',', '.') }}
+                                                    @if($req->display_diff_pct !== null)
+                                                        ({{ $req->display_diff > 0 ? '+' : '' }}{{ number_format((float) $req->display_diff_pct, 2, ',', '.') }}%)
+                                                    @endif
+                                                </span>
+                                                <small class="d-block text-muted mt-1">Standar: Rp {{ number_format((float) $req->display_standard_cost, 0, ',', '.') }}</small>
+                                            @endif
+                                        @else
+                                            <span class="text-muted small">Belum ada snapshot</span>
+                                        @endif
+                                    </td>
                                     <td>
                                         @if($req->status === 'pending')
                                             <span class="badge bg-warning text-dark">Pending</span>
@@ -449,7 +500,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted">Belum ada pengajuan restock.</td>
+                                    <td colspan="10" class="text-center text-muted">Belum ada pengajuan restock.</td>
                                 </tr>
                             @endforelse
                         </tbody>

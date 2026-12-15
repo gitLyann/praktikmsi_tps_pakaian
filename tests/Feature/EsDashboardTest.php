@@ -107,6 +107,25 @@ class EsDashboardTest extends TestCase
         $this->assertEquals(2, $pm['datasets'][0]['data'][$idxTransfer]); // 'Transfer BCA' + 'Transfer Bank' tergrup
     }
 
+    public function test_kpi_laba_kotor_dan_margin_menggunakan_cost_price_produk(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $cust = User::factory()->create(['role' => 'pelanggan']);
+        $cat = Category::create(['name' => 'Outer']);
+        $p = Product::create(['category_id' => $cat->id, 'name' => 'Jaket', 'price' => 100000, 'cost_price' => 60000, 'stock' => 10]);
+        $d = now()->subDays(2);
+
+        $this->makeCompletedTransaction($cust, $p, 100000, 'Cash', $d->copy(), 'completed');
+        $this->makeCompletedTransaction($cust, $p, 100000, 'Cash', $d->copy(), 'cancelled'); // tidak dihitung
+
+        $sum = $this->actingAs($admin)->getJson(route('admin.es.data.summary', ['preset' => '30']))->assertOk()->json();
+
+        $this->assertSame(100000.0, (float) $sum['revenue']['value']);
+        $this->assertSame(40000.0, (float) $sum['gross_profit']['value']);
+        $this->assertSame(40.0, (float) $sum['gross_margin']['value']);
+        $this->assertSame('Estimasi', str_contains($sum['gross_profit']['label'], 'Estimasi') ? 'Estimasi' : $sum['gross_profit']['label']);
+    }
+
     public function test_alerts_target_and_avg_approval(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

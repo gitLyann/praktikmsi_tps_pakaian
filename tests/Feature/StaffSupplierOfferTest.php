@@ -53,6 +53,14 @@ class StaffSupplierOfferTest extends TestCase
         $staff = $this->staff();
         $product = $this->product();
         $supplier = Supplier::factory()->create(['name' => 'Konveksi Aktif', 'is_active' => true]);
+        ProductSupplier::create([
+            'product_id' => $product->id,
+            'supplier_id' => $supplier->id,
+            'price' => 30000,
+            'min_order_qty' => 10,
+            'lead_time_days' => 7,
+            'is_preferred' => false,
+        ]);
 
         $response = $this->actingAs($staff)->post(route('staff.restock.store'), [
             'product_id' => $product->id,
@@ -61,23 +69,30 @@ class StaffSupplierOfferTest extends TestCase
             'supplier_price' => 35000,
             'supplier_lead_time_days' => 12,
             'supplier_min_order_qty' => 25,
+            'supplier_price_note' => 'Harga naik musiman',
         ]);
 
         $response->assertRedirect(route('staff.dashboard').'#pengajuan-restock');
         $response->assertSessionHas('success');
 
-        $this->assertDatabaseHas('restock_requests', [
-            'product_id' => $product->id,
-            'jumlah_restock' => 30,
-            'status' => 'pending',
-            'supplier_id' => $supplier->id,
-        ]);
+        $request = RestockRequest::where('product_id', $product->id)
+            ->where('supplier_id', $supplier->id)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertSame(30, $request->jumlah_restock);
+        $this->assertSame('pending', $request->status);
+        $this->assertSame(35000.0, (float) $request->supplier_unit_cost);
+        $this->assertSame(30000.0, (float) $request->standard_unit_cost);
+        $this->assertSame(12, (int) $request->supplier_lead_time_days);
+        $this->assertSame('Harga naik musiman', $request->supplier_price_note);
 
         $offer = ProductSupplier::where('product_id', $product->id)
             ->where('supplier_id', $supplier->id)
             ->firstOrFail();
 
-        $this->assertSame(35000.0, (float) $offer->price);
+        // Harga master (standar) tidak ditimpa oleh harga aktual pengajuan; snapshot ada di restock_requests.
+        $this->assertSame(30000.0, (float) $offer->price);
         $this->assertSame(12, $offer->lead_time_days);
         $this->assertSame(25, $offer->min_order_qty);
         $this->assertFalse((bool) $offer->is_preferred);
@@ -88,27 +103,38 @@ class StaffSupplierOfferTest extends TestCase
         $staff = $this->staff();
         $product = $this->product();
         $supplier = Supplier::factory()->create(['is_active' => true]);
+        ProductSupplier::create([
+            'product_id' => $product->id,
+            'supplier_id' => $supplier->id,
+            'price' => 30000,
+            'min_order_qty' => 10,
+            'lead_time_days' => 7,
+            'is_preferred' => false,
+        ]);
 
         $payload = [
             'product_id' => $product->id,
             'jumlah_restock' => 10,
             'supplier_id' => $supplier->id,
-            'supplier_price' => 30000,
-            'supplier_lead_time_days' => 7,
+            'supplier_price' => 28000,
+            'supplier_lead_time_days' => 5,
             'supplier_min_order_qty' => 10,
+            'supplier_price_note' => 'Negosiasi ulang',
         ];
 
         $this->actingAs($staff)->post(route('staff.restock.store'), $payload)->assertRedirect();
 
-        $payload['supplier_price'] = 28000;
-        $payload['supplier_lead_time_days'] = 5;
+        $payload['supplier_price'] = 27000;
+        $payload['supplier_lead_time_days'] = 4;
         $this->actingAs($staff)->post(route('staff.restock.store'), $payload)->assertRedirect();
 
         $this->assertSame(1, ProductSupplier::where('product_id', $product->id)->count());
 
         $offer = ProductSupplier::where('product_id', $product->id)->firstOrFail();
-        $this->assertSame(28000.0, (float) $offer->price);
-        $this->assertSame(5, $offer->lead_time_days);
+        // Master price tetap (standar) karena form baru menyimpan harga aktual sebagai snapshot.
+        $this->assertSame(30000.0, (float) $offer->price);
+        $this->assertSame(4, $offer->lead_time_days);
+        $this->assertSame(2, RestockRequest::count());
     }
 
     public function test_tambah_master_produk_menyimpan_penawaran_pemasok(): void

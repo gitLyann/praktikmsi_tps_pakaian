@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\Product;
+use App\Models\ProductSupplier;
 use App\Models\RestockRequest;
 use App\Models\Supplier;
 use Illuminate\Contracts\View\View;
@@ -10,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
  * Master Supplier.
@@ -58,11 +61,12 @@ class SupplierMasterController extends Controller
         $editing = null;
         $editId = $request->query('edit');
         if ($editId) {
-            $editing = Supplier::find($editId);
+            $editing = Supplier::with(['productSuppliers.product'])->find($editId);
         }
 
         // Saran kategori bahan/produk dari master kategori produk.
         $categories = Category::orderBy('name')->pluck('name');
+        $products = Product::with('category')->orderBy('name')->get();
 
         $totalSupplier = $suppliers->count();
         $supplierAktif = $suppliers->filter(fn ($item) => $item->is_active)->count();
@@ -76,6 +80,7 @@ class SupplierMasterController extends Controller
             'status',
             'editing',
             'categories',
+            'products',
             'totalSupplier',
             'supplierAktif',
             'supplierNonaktif',
@@ -123,6 +128,69 @@ class SupplierMasterController extends Controller
         return redirect()
             ->route('supplier.master')
             ->with('success', 'Data pemasok '.$supplier->name.' berhasil diperbarui.');
+    }
+
+    /**
+     * Tambah harga standar per pemasok per produk (master).
+     */
+    public function storeOffer(Request $request): RedirectResponse
+    {
+        $this->authorizeRoles();
+
+        $data = $this->validatedOffer($request);
+
+        $offer = ProductSupplier::updateOrCreate(
+            [
+                'supplier_id' => (int) $data['supplier_id'],
+                'product_id' => (int) $data['product_id'],
+            ],
+            [
+                'price' => (float) $data['price'],
+                'min_order_qty' => (int) $data['min_order_qty'],
+                'lead_time_days' => (int) $data['lead_time_days'],
+                'is_preferred' => $request->boolean('is_preferred'),
+            ]
+        );
+
+        $name = $offer->supplier?->name ?? 'Pemasok';
+
+        return redirect()
+            ->route('supplier.master', ['edit' => $offer->supplier_id])
+            ->with('success', 'Harga standar produk untuk '.$name.' berhasil disimpan.');
+    }
+
+    public function updateOffer(Request $request, ProductSupplier $productSupplier): RedirectResponse
+    {
+        $this->authorizeRoles();
+
+        $data = $request->validate([
+            'price' => ['required', 'numeric', 'min:0'],
+            'min_order_qty' => ['required', 'integer', 'min:1'],
+            'lead_time_days' => ['required', 'integer', 'min:1', 'max:365'],
+        ]);
+
+        $productSupplier->update([
+            'price' => (float) $data['price'],
+            'min_order_qty' => (int) $data['min_order_qty'],
+            'lead_time_days' => (int) $data['lead_time_days'],
+            'is_preferred' => $request->boolean('is_preferred'),
+        ]);
+
+        return redirect()
+            ->route('supplier.master', ['edit' => $productSupplier->supplier_id])
+            ->with('success', 'Harga standar produk berhasil diperbarui.');
+    }
+
+    public function destroyOffer(ProductSupplier $productSupplier): RedirectResponse
+    {
+        $this->authorizeRoles();
+
+        $supplierId = $productSupplier->supplier_id;
+        $productSupplier->delete();
+
+        return redirect()
+            ->route('supplier.master', ['edit' => $supplierId])
+            ->with('success', 'Harga standar produk dihapus dari pemasok.');
     }
 
     /**
@@ -189,6 +257,24 @@ class SupplierMasterController extends Controller
             'min_order_qty' => ['required', 'integer', 'min:1'],
             'rating' => ['nullable', 'numeric', 'min:0', 'max:5'],
             'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validatedOffer(Request $request): array
+    {
+        return $request->validate([
+            'supplier_id' => [
+                'required',
+                'integer',
+                Rule::exists('suppliers', 'id')->where(fn ($q) => $q->where('is_active', true)),
+            ],
+            'product_id' => ['required', 'integer', 'exists:products,id'],
+            'price' => ['required', 'numeric', 'min:0'],
+            'min_order_qty' => ['required', 'integer', 'min:1'],
+            'lead_time_days' => ['required', 'integer', 'min:1', 'max:365'],
         ]);
     }
 

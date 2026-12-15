@@ -150,6 +150,18 @@ class RestockRecommendationService
         int $employeeId,
         ?string $catatan = null
     ): RestockRequest {
+        $offer = null;
+        if ($recommendation->supplier_id) {
+            $offer = ProductSupplier::query()
+                ->where('product_id', $recommendation->product_id)
+                ->where('supplier_id', $recommendation->supplier_id)
+                ->first();
+        }
+
+        $standard = $offer ? (float) $offer->price : null;
+        $leadTime = $offer?->lead_time_days ?? $recommendation->lead_time_days;
+        $unitCost = $standard;
+
         return RestockRequest::create([
             'product_id' => $recommendation->product_id,
             'employee_id' => $employeeId,
@@ -159,6 +171,9 @@ class RestockRecommendationService
                 .$recommendation->reorder_point.', safety stock: '.$recommendation->safety_stock.').',
             'supplier_id' => $recommendation->supplier_id,
             'dss_run_id' => $recommendation->dss_run_id,
+            'supplier_unit_cost' => $unitCost,
+            'standard_unit_cost' => $standard,
+            'supplier_lead_time_days' => $leadTime ? (int) $leadTime : null,
         ]);
     }
 

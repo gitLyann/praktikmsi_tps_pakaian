@@ -95,6 +95,13 @@ class EsService
             ? $staleRestock.' pengajuan menunggu lebih dari '.(int) config('es.pending_restock_days', 2).' hari.'
             : 'Tidak ada pengajuan restock menua.';
 
+        $cogs = $this->completedCogs($range['from'], $range['to']);
+        $prevCogs = $this->completedCogs($range['previousFrom'], $range['previousTo']);
+        $grossProfit = round($current['revenue'] - $cogs, 2);
+        $prevGrossProfit = round($previous['revenue'] - $prevCogs, 2);
+        $grossMargin = $current['revenue'] > 0 ? round(($grossProfit / $current['revenue']) * 100, 2) : 0.0;
+        $prevGrossMargin = $previous['revenue'] > 0 ? round(($prevGrossProfit / $previous['revenue']) * 100, 2) : 0.0;
+
         return [
             'revenue' => $this->kpiCard('Omzet', $current['revenue'], $previous['revenue'], $change, $revenueTarget, 'currency', 'higher_better'),
             'transactions' => $this->kpiCard('Transaksi Selesai', $current['count'], $previous['count'], $this->percentChange($previous['count'], $current['count']), $txTarget, 'number', 'higher_better'),
@@ -106,6 +113,12 @@ class EsService
             ]),
             'critical_stock' => $criticalCard,
             'pending_restock' => $pendingCard,
+            'gross_profit' => $this->kpiCard('Laba Kotor (Estimasi)', $grossProfit, $prevGrossProfit, $this->percentChange($prevGrossProfit, $grossProfit), 0, 'currency', 'higher_better', [
+                'note' => 'Omzet selesai dikurangi HPP (qty x cost_price produk; cost_price kosong dihitung 0).',
+            ]),
+            'gross_margin' => $this->kpiCard('Margin Kotor (Estimasi)', $grossMargin, $prevGrossMargin, $this->percentChange($prevGrossMargin, $grossMargin), 0, 'percent', 'higher_better', [
+                'note' => 'Persentase laba kotor terhadap omzet transaksi selesai.',
+            ]),
             'top_product' => ['name' => $topLabel, 'sold' => $top ?? 0, 'value' => $topLabel, 'label' => 'Produk Terlaris'],
             'best_supplier' => $bestSupplier,
             'supplier_summary' => $this->supplierSummary(),
@@ -949,6 +962,23 @@ class EsService
             ->first();
 
         return ['revenue' => round((float) ($row->revenue ?? 0), 2), 'count' => (int) ($row->cnt ?? 0)];
+    }
+
+    /**
+     * Estimasi HPP transaksi selesai (qty * cost_price produk).
+     * Produk tanpa cost_price dihitung 0 agar tidak memblokir laporan.
+     */
+    private function completedCogs(Carbon $from, Carbon $to): float
+    {
+        $row = DB::table('transaction_details')
+            ->join('transactions', 'transactions.id', '=', 'transaction_details.transaction_id')
+            ->join('products', 'products.id', '=', 'transaction_details.product_id')
+            ->where('transactions.status', Transaction::STATUS_COMPLETED)
+            ->whereBetween('transactions.date', [$from, $to])
+            ->selectRaw('COALESCE(SUM(transaction_details.quantity * COALESCE(products.cost_price, 0)), 0) as cogs')
+            ->first();
+
+        return round((float) ($row->cogs ?? 0), 2);
     }
 
     /**

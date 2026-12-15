@@ -17,6 +17,17 @@ class RestockRequest extends Model
         'catatan',
         'supplier_id',
         'dss_run_id',
+        'supplier_unit_cost',
+        'supplier_lead_time_days',
+        'standard_unit_cost',
+        'supplier_price_note',
+    ];
+
+    protected $casts = [
+        'supplier_unit_cost' => 'float',
+        'supplier_lead_time_days' => 'integer',
+        'standard_unit_cost' => 'float',
+        'jumlah_restock' => 'integer',
     ];
 
     // Relasi ke Produk

@@ -20,7 +20,19 @@ class ManagerController extends Controller
     // Menampilkan daftar pengajuan restock untuk disetujui + data MIS Analytics
     public function index(Request $request)
     {
-        $restockRequests = RestockRequest::with(['product', 'employee'])->latest()->get();
+        $restockRequests = RestockRequest::with(['product', 'employee', 'supplier'])->latest()->get();
+
+        $restockRequests->each(function (RestockRequest $req): void {
+            $unitCost = $req->supplier_unit_cost;
+            $standard = $req->standard_unit_cost;
+            $req->setAttribute('display_unit_cost', $unitCost);
+            $req->setAttribute('display_standard_cost', $standard);
+            $req->setAttribute('display_total_cost', $unitCost !== null ? ((float) $unitCost * (int) $req->jumlah_restock) : null);
+            $diff = ($unitCost !== null && $standard !== null) ? ((float) $unitCost - (float) $standard) : null;
+            $req->setAttribute('display_diff', $diff);
+            $req->setAttribute('display_diff_pct', ($diff !== null && (float) $standard > 0) ? ($diff / (float) $standard * 100) : null);
+            $req->setAttribute('display_eta', $req->supplier_lead_time_days ? $req->created_at?->copy()->addDays((int) $req->supplier_lead_time_days) : null);
+        });
 
         // Master produk ikut dimuat karena Manager boleh mengubah dan menghapus produk.
         $products = Product::with('category')->orderBy('id')->get();
@@ -167,7 +179,7 @@ class ManagerController extends Controller
         ]);
 
         $restock = DB::transaction(function () use ($id, $request) {
-            $restock = RestockRequest::whereKey($id)->lockForUpdate()->firstOrFail();
+            $restock = RestockRequest::with('product')->whereKey($id)->lockForUpdate()->firstOrFail();
 
             if ($restock->status !== 'pending') {
                 abort(409, 'Pengajuan ini sudah diproses.');
@@ -177,10 +189,15 @@ class ManagerController extends Controller
             $restock->save();
 
             if ($request->status === 'approved') {
-                Product::whereKey($restock->product_id)
-                    ->lockForUpdate()
-                    ->firstOrFail()
-                    ->increment('stock', $restock->jumlah_restock);
+                $product = Product::whereKey($restock->product_id)->lockForUpdate()->firstOrFail();
+                $product->increment('stock', $restock->jumlah_restock);
+
+                // Harga pokok (HPP) diperbarui ke harga restock terakhir yang disetujui
+                // bila pengajuan menyimpan snapshot harga satuan pemasok.
+                $approvedCost = $restock->supplier_unit_cost;
+                if ($approvedCost !== null && (float) $approvedCost >= 0) {
+                    $product->update(['cost_price' => (float) $approvedCost]);
+                }
             }
 
             return $restock;

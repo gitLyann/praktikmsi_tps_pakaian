@@ -2370,3 +2370,16 @@ body.lm-modal-open { overflow: hidden; }
     border-top: 1px solid var(--lm-border);
     margin: 1.4rem 0;
 }
+
+/* Restock / supplier master helpers */
+.lm-input-narrow {
+    min-width: 110px;
+    max-width: 140px;
+}
+
+.lm-confirm-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-left: 0.35rem;
+}
