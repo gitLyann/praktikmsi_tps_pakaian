@@ -100,6 +100,24 @@
 - Updated `todo.md`: added and checked off 2 new tasks
 - Updated `changelog.md`: added Phase 6 comprehensive entry
 
+## 2026-12-15 - Phase 59 (Tahap 6.6): Perbaikan cepat KMS staf + angka EIS
+
+### Akar masalah & perbaikan
+- **KMS tampil menu kelola untuk staf**: sidebar memuat link "Kelola Pengetahuan" (`admin.kms`) untuk semua role yang melihat KMS. Perbaikan: link/indikator admin KMS dibatasi `@if($isAdmin)` di `resources/views/layouts/sidebar.blade.php`; breadcrumb topbar KMS membedakan staf (`Pusat Pengetahuan`) vs admin (`Kelola Pengetahuan`) di `resources/views/layouts/app.blade.php`. Route `admin.kms.*` tetap terlindungi middleware `role:admin` (tidak diubah).
+- **Capaian 0,0% padahal omzet > 0**: `EisService` menyimpan capaian 0 saat target periode berjalan tidak ada (atau tidak cocok periode), lalu UI menampilkannya sebagai 0%. Perbaikan: target periode berjalan di-ensure saat `eis:sync` (idempoten; copy target periode sebelumnya, fallback baseline dari omzet aktual bulan berjalan bila ada data) di `EisService::ensureCurrentPeriodTargets()`; bila tetap belum ada target, capaian dikembalikan `null` dan UI menampilkan "Belum ada target" / `-` (bukan 0%), tanpa exception `target_achievement`.
+- **Staf aktif kena exception `inactive`**: deteksi aktivitas hanya membaca `staff_activity_logs`. Perbaikan: aktivitas dianggap ada bila ada log aktivitas relevan ATAU transaksi confirmed/completed/cancelled (confirmed_at/updated_at/created_at dalam N hari) ATAU restock diajukan/diputuskan dalam N hari (`config('eis.exception.inactive_days')`). Exception bersifat idempoten per staf+jenis+periode dan ditutup otomatis (`resolved_at`) saat kondisi hilang (`resolveExceptionByType`).
+- **Staf tanpa data tampil approval 100% / respons 0 jam**: nilai default 0 diperlakukan sebagai data nyata. Perbaikan: `approval_rate`/`avg_response_hours` bernilai `null` saat tidak ada sampel; SAW memakai nilai netral (rata-rata nilai yang ada) untuk metrik null agar tidak menghasilkan nilai semu; UI menampilkan `-` untuk approval/respons/capaian tanpa data. (Komentar singkat ditambahkan di kode.)
+
+### File diubah
+- `app/Services/EisService.php` (target-aware achievement, inactive berbasis aktivitas nyata, null-safe metrics/SAW netral, auto-resolve exception, ensure target periode berjalan saat sync)
+- `resources/views/layouts/sidebar.blade.php`, `resources/views/layouts/app.blade.php` (KMS admin-only)
+- `resources/views/admin/eis.blade.php`, `resources/views/admin/eis-detail.blade.php`, `resources/views/staff/eis-kinerja-saya.blade.php` (tampilkan `-`/Belum ada target)
+- `tests/Feature/KmsAccessTest.php` (baru), `tests/Feature/EisNoFakeMetricsTest.php` (baru)
+
+### Perintah manual (DB nyata, TIDAK dijalankan agent)
+- Tidak ada migration baru. Jalankan: `php artisan optimize:clear` lalu `php artisan eis:sync --fresh` (idempoten; isi dim/fact + pastikan target periode berjalan + rebuild snapshot). Jika butuh periode tertentu: `php artisan eis:snapshot 2026-05`.
+- Cek: login staf -> menu KMS hanya "Pusat Pengetahuan" (tanpa "Kelola Pengetahuan", `/admin/kms` 403). Login admin -> `/admin/eis` capaian tampil nilai nyata/`-` (bukan 0% palsu), staf aktif tidak exception inactive, staf tanpa data tampil `-` untuk approval/respons.
+
 ## 2026-12-15 - Phase 58 (Tahap 6.5): Restock Auto-fill Harga/Lead Time Supplier + Snapshot + HPP
 
 ### Tujuan

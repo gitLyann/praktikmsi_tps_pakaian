@@ -37,7 +37,7 @@
 
     <div class="row g-3 mb-3">
         <x-ui.stat-card label="Staf Aktif" :value="$overview['active_staff']" icon="bi bi-people" tone="primary" />
-        <x-ui.stat-card label="Rata-rata Capaian Target" :value="number_format($overview['avg_target_achievement'], 2).'%'" icon="bi bi-bullseye" tone="success" />
+        <x-ui.stat-card label="Rata-rata Capaian Target" :value="$overview['avg_target_achievement'] !== null ? number_format((float) $overview['avg_target_achievement'], 2).'%' : '-'" :note="$overview['avg_target_achievement'] === null ? 'Belum ada target periode ini' : null" icon="bi bi-bullseye" tone="success" />
         <x-ui.stat-card label="Staf Terbaik" :value="$overview['best_staff']['name'] ?? '-'" :note="($overview['best_staff']['score'] ?? null) !== null ? 'Skor V '.number_format((float) $overview['best_staff']['score'], 4) : null" icon="bi bi-trophy" tone="warning" />
         <x-ui.stat-card label="Exception Terbuka" :value="$overview['open_exceptions']" icon="bi bi-exclamation-triangle" tone="danger" />
     </div>
@@ -92,9 +92,9 @@
                                     <td>{{ $row->employee?->position ?? '-' }}</td>
                                     <td>Rp {{ number_format((float) $row->total_sales, 0, ',', '.') }}</td>
                                     <td>{{ $row->transactions_count }}</td>
-                                    <td>{{ $row->restock_submitted > 0 ? number_format($row->restock_approved / $row->restock_submitted * 100, 1) : '0,0' }}%</td>
-                                    <td>{{ number_format((float) $row->avg_response_hours, 1) }} jam</td>
-                                    <td>{{ number_format((float) $row->target_achievement, 1) }}%</td>
+                                    <td>{{ $row->restock_submitted > 0 ? number_format($row->restock_approved / $row->restock_submitted * 100, 1).'%' : '-' }}</td>
+                                    <td>{{ $row->restock_submitted > 0 || (float) $row->avg_response_hours > 0 ? number_format((float) $row->avg_response_hours, 1).' jam' : '-' }}</td>
+                                    <td>{{ ($row->has_target ?? false) ? number_format((float) $row->target_achievement, 1).'%' : '-' }}</td>
                                     <td>{{ $row->performance_score !== null ? number_format((float) $row->performance_score, 4) : '-' }}</td>
                                     <td>
                                         <span class="badge bg-{{ $row->status === 'green' ? 'success' : ($row->status === 'yellow' ? 'warning' : 'danger') }}">

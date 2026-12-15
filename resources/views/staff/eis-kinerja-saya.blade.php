@@ -35,7 +35,8 @@
 <div class="row g-3 mb-3">
     <x-ui.stat-card label="Omzet Saya" :value="'Rp '.number_format((float) ($live['total_sales'] ?? $snapshot?->total_sales ?? 0), 0, ',', '.')" icon="bi bi-cash-stack" tone="primary" :note="'Dari transaksi selesai'" />
     <x-ui.stat-card label="Transaksi Selesai" :value="$live['transactions_count'] ?? $snapshot?->transactions_count ?? 0" icon="bi bi-receipt" tone="success" />
-    <x-ui.stat-card label="Capaian Target" :value="number_format((float) ($live['target_achievement'] ?? $snapshot?->target_achievement ?? 0), 2).'%'" :note="$target ? 'Target Rp '.number_format((float) $target->sales_target, 0, ',', '.') : 'Target belum ditetapkan'" icon="bi bi-bullseye" tone="warning" />
+    @php($achievementValue = $live['target_achievement'] ?? $snapshot?->target_achievement ?? null)
+    <x-ui.stat-card label="Capaian Target" :value="$achievementValue !== null ? number_format((float) $achievementValue, 2).'%' : '-'" :note="$target ? 'Target Rp '.number_format((float) $target->sales_target, 0, ',', '.') : 'Belum ada target periode ini'" icon="bi bi-bullseye" tone="warning" />
     <x-ui.stat-card label="Peringkat" :value="$live['rank'] ?? $snapshot?->rank ?? '-'" :note="($live['performance_score'] ?? $snapshot?->performance_score) !== null ? 'Skor V (SAW) '.number_format((float) ($live['performance_score'] ?? $snapshot?->performance_score), 4) : 'Peringkat dari snapshot EIS'" icon="bi bi-trophy" tone="danger" />
 </div>
 

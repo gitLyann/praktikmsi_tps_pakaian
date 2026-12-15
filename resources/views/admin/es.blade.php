@@ -390,7 +390,7 @@
     const pendingEl=document.getElementById('esPendingOrders'); const overEl=document.getElementById('esPendingOver');
     try{
       const d=await get('summary');
-      ['revenue','transactions','avg_order_value','cancellation_rate','critical_stock','pending_restock'].forEach(key=>renderKpi(key,d[key]));
+      ['revenue','transactions','avg_order_value','cancellation_rate','critical_stock','pending_restock','gross_profit','gross_margin'].forEach(key=>renderKpi(key,d[key]));
       if(d.top_product){ const el=document.querySelector('[data-kpi="top_product"]'); if(el) el.textContent=d.top_product.name||'-'; }
       if(pendingEl) pendingEl.textContent=d.pending_orders?.value ?? '-';
       if(overEl) overEl.textContent=d.pending_orders?.over_24h ?? '-';

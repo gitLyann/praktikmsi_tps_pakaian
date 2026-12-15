@@ -855,7 +855,7 @@ class EsService
             ->where('transactions.status', Transaction::STATUS_COMPLETED)
             ->whereBetween('transactions.date', [$range['from'], $range['to']])
             ->groupBy('products.category_id', 'categories.name')
-            ->selectRaw('COALESCE(categories.name, ?) as category, SUM(transaction_details.subtotal) as revenue, SUM(transaction_details.quantity) as qty, COUNT(DISTINCT transactions.id) as transactions', ['Tanpa Kategori'])
+            ->selectRaw('COALESCE(categories.name, ?) as category, SUM(transaction_details.subtotal) as revenue, SUM(transaction_details.quantity) as qty, COUNT(DISTINCT transactions.id) as transactions, COALESCE(SUM(transaction_details.quantity * COALESCE(products.cost_price, 0)), 0) as cogs, COALESCE(SUM(CASE WHEN products.cost_price IS NULL THEN 1 ELSE 0 END), 0) as missing_cost', ['Tanpa Kategori'])
             ->orderByDesc('revenue')
             ->get();
 
@@ -864,6 +864,9 @@ class EsService
             'revenue' => round((float) $row->revenue, 2),
             'qty' => (int) $row->qty,
             'transactions' => (int) $row->transactions,
+            'cogs' => round((float) $row->cogs, 2),
+            'profit' => round((float) $row->revenue - (float) $row->cogs, 2),
+            'missing_cost' => (int) $row->missing_cost,
         ])->all();
     }
 

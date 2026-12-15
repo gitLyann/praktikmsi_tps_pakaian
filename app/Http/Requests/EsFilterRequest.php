@@ -64,7 +64,7 @@ class EsFilterRequest extends FormRequest
             $to = $now->copy()->endOfDay();
         }
 
-        $spanDays = max(1, $from->diffInDays($to) + 1);
+        $spanDays = max(1, (int) floor($from->diffInDays($to)) + 1);
         if ($spanDays > $max + 1) { // defensive
             $to = $from->copy()->addDays($max)->endOfDay();
             $spanDays = $max + 1;

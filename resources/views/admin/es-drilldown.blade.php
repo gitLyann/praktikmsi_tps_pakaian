@@ -27,12 +27,17 @@
     <div class="col-6 col-lg-3"><div class="card shadow-sm border-0 h-100"><div class="card-body py-2"><div class="small text-muted">Pembatalan</div><div class="fw-bold">{{ number_format((float) $kpi['cancellation_rate']['value'], 2, ',', '.') }}%</div><div class="small text-muted">{{ $kpi['cancellation_rate']['cancelled'] ?? 0 }} dari {{ $kpi['cancellation_rate']['total'] ?? 0 }} transaksi</div></div></div></div>
 </div>
 
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3"><div class="card shadow-sm border-0 h-100"><div class="card-body py-2"><div class="small text-muted">Laba Kotor (Est.)</div><div class="fw-bold">{{ $money($kpi['gross_profit']['value'] ?? 0) }}</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card shadow-sm border-0 h-100"><div class="card-body py-2"><div class="small text-muted">Margin Kotor (Est.)</div><div class="fw-bold">{{ number_format((float) ($kpi['gross_margin']['value'] ?? 0), 2, ',', '.') }}%</div></div></div></div>
+</div>
+
 @if(!empty($data['by_category']))
     <div class="card shadow-sm border-0 mb-3">
         <div class="card-header bg-white fw-semibold">Rincian per Kategori Produk</div>
         <div class="table-responsive">
             <table class="table table-sm mb-0 align-middle">
-                <thead><tr><th>Kategori</th><th class="text-end">Transaksi</th><th class="text-end">Qty</th><th class="text-end">Omzet</th></tr></thead>
+                <thead><tr><th>Kategori</th><th class="text-end">Transaksi</th><th class="text-end">Qty</th><th class="text-end">Omzet</th><th class="text-end">HPP</th><th class="text-end">Laba Kotor</th></tr></thead>
                 <tbody>
                 @foreach($data['by_category'] as $row)
                     <tr>
@@ -40,11 +45,16 @@
                         <td class="text-end">{{ number_format($row['transactions'], 0, ',', '.') }}</td>
                         <td class="text-end">{{ number_format($row['qty'], 0, ',', '.') }}</td>
                         <td class="text-end">{{ $money($row['revenue']) }}</td>
+                        <td class="text-end">{{ $money($row['cogs'] ?? 0) }}</td>
+                        <td class="text-end">{{ $money($row['profit'] ?? $row['revenue']) }}</td>
                     </tr>
                 @endforeach
                 </tbody>
             </table>
         </div>
+        @if(collect($data['by_category'])->sum('missing_cost') > 0)
+            <div class="card-footer bg-white small text-muted">Sebagian produk belum punya harga pokok (cost_price), jadi HPP dihitung 0 dan laba tampak lebih besar. Isi cost_price lewat persetujuan restock atau seeder harga.</div>
+        @endif
     </div>
 @endif
 

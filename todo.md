@@ -511,3 +511,13 @@
 - [x] Test: tambah `RestockAutoFillTest`; update `StaffSupplierOfferTest` sesuai perilaku snapshot/master; tambah assertion laba/margin di `EsDashboardTest`; `ApiRestockSecurityTest` tetap hijau.
 - [x] Verifikasi: targeted 28 passed (154 assertions) + subset ES/Restock/API 18 passed (112 assertions); full suite `php artisan test --compact --no-ansi` -> `storage/logs/test-full.txt` = `Tests: 249 passed (1418 assertions)` (baseline 241 passed/1360 assertions, +8 test, 0 failed). `vendor/bin/pint --dirty --format agent` dijalankan.
 - [ ] Manual (DB nyata, TIDAK dijalankan agent): `php artisan migrate --force` (2 migration Tahap 6.5 + migration KMS yang belum jalan bila ada); opsional `php artisan db:seed --class=SupplierProductPriceSeeder --force`; lalu `php artisan optimize:clear`; cek form restock staff (auto-fill/ETA/selisih/alasan), shortcut stok kritis, approval manager (snapshot harga), dan kartu laba/margin ES.
+
+
+### Phase 59 (Tahap 6.6 - Perbaikan cepat KMS staf + angka EIS)
+- [x] KMS: link "Kelola Pengetahuan" (admin.kms) dibatasi admin di sidebar; breadcrumb topbar KMS membedakan staf/admin. Route `admin.kms.*` tetap 403 untuk staf (middleware role:admin). Staf hanya cari/baca/tandai baca/kirim masukan.
+- [x] EIS capaian: `eis:sync` memastikan target periode berjalan (idempoten; copy periode sebelumnya/fallback baseline omzet aktual). Tanpa target -> capaian `null` ditampilkan "Belum ada target" / `-` (bukan 0%) dan tidak membuat exception `target_achievement`.
+- [x] EIS inactive: aktivitas nyata = log aktivitas relevan ATAU transaksi confirmed/completed/cancelled ATAU restock diajukan/diputuskan dalam `eis.exception.inactive_days`. Exception idempoten per staf+jenis+periode dan auto-resolve saat kondisi hilang.
+- [x] Staf tanpa data: approval rate & respons `null` ditampilkan `-` (bukan 100%/0 jam); SAW pakai nilai netral untuk metrik null (tidak bias nilai semu).
+- [x] Test: `tests/Feature/KmsAccessTest.php`, `tests/Feature/EisNoFakeMetricsTest.php`.
+- [x] Verifikasi: filter KMS/EIS lulus; full suite `storage/logs/test-full.txt` = `Tests: 255 passed (1438 assertions)` (sebelum 249 passed / 1418 assertions, +6 test, 0 failed).
+- [ ] Manual (DB nyata, TIDAK dijalankan agent): `php artisan optimize:clear` lalu `php artisan eis:sync --fresh` (idempoten; rebuild dim/fact + pastikan target periode berjalan + snapshot). Opsional periode tertentu: `php artisan eis:snapshot 2026-05`. Cek /admin/eis & /staff/kms sesuai skenario.

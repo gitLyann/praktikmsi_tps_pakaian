@@ -11,7 +11,6 @@
         <h3 class="mb-1"><i class="bi bi-person-lines-fill me-2"></i>{{ $employee->name }}</h3>
         <p class="text-muted mb-0 small">Periode {{ $period }} · {{ $employee->position ?? 'Staf' }}</p>
         <p class="text-muted mb-0 small">Data terakhir disinkronkan: <strong>{{ !empty($last_synced_at) ? \Carbon\Carbon::parse($last_synced_at)->format('d/m/Y H:i') : 'belum pernah' }}</strong></p>
-        <p class="text-muted mb-0 small">Data terakhir disinkronkan: <strong>{{ !empty($last_synced_at) ? \Carbon\Carbon::parse($last_synced_at)->format('d/m/Y H:i') : 'belum pernah' }}</strong></p>
     </div>
     <div class="d-flex gap-2">
         <form method="GET" action="{{ route('admin.eis.detail', $employee->id) }}">
@@ -28,7 +27,7 @@
 <div class="row g-3 mb-3">
     <x-ui.stat-card label="Omzet" :value="'Rp '.number_format((float) ($snapshot?->total_sales ?? 0), 0, ',', '.')" icon="bi bi-cash-stack" tone="primary" />
     <x-ui.stat-card label="Transaksi" :value="$snapshot?->transactions_count ?? 0" icon="bi bi-receipt" tone="success" />
-    <x-ui.stat-card label="Capaian Target" :value="number_format((float) ($snapshot?->target_achievement ?? 0), 2).'%'" icon="bi bi-bullseye" tone="warning" />
+    <x-ui.stat-card label="Capaian Target" :value="($target && $snapshot?->target_achievement !== null) ? number_format((float) $snapshot->target_achievement, 2).'%' : '-'" :note="$target ? null : 'Belum ada target periode ini'" icon="bi bi-bullseye" tone="warning" />
     <x-ui.stat-card label="Skor V (SAW) / Ranking" :value="($snapshot?->performance_score !== null ? number_format((float) $snapshot->performance_score, 4) : '-').' / '.($snapshot?->rank ?? '-')" icon="bi bi-trophy" tone="danger" />
 </div>
 

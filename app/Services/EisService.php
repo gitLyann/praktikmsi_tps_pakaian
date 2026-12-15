@@ -111,10 +111,21 @@ class EisService
             ->whereBetween('created_at', [$start, $end])
             ->count();
 
+        // Rata-rata capaian hanya dari staf yang memang punya target (tanpa target => tidak dihitung).
+        $targetEmployeeIds = StaffTarget::query()->where('period', $period)
+            ->where(function ($q) {
+                $q->where('sales_target', '>', 0)->orWhere('transaction_target', '>', 0);
+            })
+            ->pluck('employee_id')->all();
+        $achievements = $snapshots
+            ->filter(fn (StaffPerformanceSnapshot $row) => in_array((int) $row->employee_id, array_map('intval', $targetEmployeeIds), true))
+            ->map(fn (StaffPerformanceSnapshot $row) => (float) $row->target_achievement)
+            ->values();
+
         return [
             'period' => $period,
             'active_staff' => $staff->count(),
-            'avg_target_achievement' => round((float) $snapshots->avg('target_achievement'), 2),
+            'avg_target_achievement' => $achievements->isNotEmpty() ? round((float) $achievements->avg(), 2) : null,
             'best_staff' => $best === null ? null : [
                 'employee_id' => (int) $best->employee_id,
                 'name' => $bestStaff?->name,
@@ -135,17 +146,23 @@ class EisService
     {
         $period = $this->normalizePeriod($period);
         $staff = $this->activeStaff()->keyBy('id');
+        $targets = StaffTarget::query()->where('period', $period)
+            ->get()
+            ->keyBy('employee_id');
 
         return StaffPerformanceSnapshot::query()
             ->where('period', $period)
             ->orderBy('rank')
             ->orderByDesc('target_achievement')
             ->get()
-            ->map(function (StaffPerformanceSnapshot $row) use ($staff) {
+            ->map(function (StaffPerformanceSnapshot $row) use ($staff, $targets) {
                 $dim = $staff->get($row->employee_id);
                 $row->setRelation('staff', $dim);
                 // Kompatibilitas view lama yang membaca ->employee.
                 $row->setRelation('employee', $dim);
+
+                $target = $targets->get($row->employee_id);
+                $row->has_target = $target !== null && ((float) $target->sales_target > 0 || (int) $target->transaction_target > 0);
 
                 return $row;
             });
@@ -224,6 +241,8 @@ class EisService
         $snapshot = $detail['snapshot'] ?? null;
         $isCurrent = $period === now()->format('Y-m');
 
+        $hasTarget = $this->hasTargetFor($staff, $period);
+
         if ($isCurrent) {
             $fact = ['transactions_count' => (int) $metrics['transactions_count'], 'total_sales' => (float) $metrics['total_sales']];
             try {
@@ -238,6 +257,7 @@ class EisService
             $detail['live_metrics'] = [
                 'transactions_count' => $transactionCount,
                 'total_sales' => $totalSales,
+                // null = belum ada target (jangan paksa 0%).
                 'target_achievement' => $this->targetAchievementFor($staff, $period, $totalSales, $transactionCount),
                 'pending_count' => (int) $metrics['pending_count'],
                 'processing_count' => (int) $metrics['processing_count'],
@@ -247,10 +267,11 @@ class EisService
                 'status' => $snapshot?->status,
             ];
         } else {
+            $snapshotAchievement = $snapshot?->target_achievement;
             $detail['live_metrics'] = [
                 'transactions_count' => (int) ($snapshot?->transactions_count ?? $metrics['transactions_count']),
                 'total_sales' => (float) ($snapshot?->total_sales ?? $metrics['total_sales']),
-                'target_achievement' => (float) ($snapshot?->target_achievement ?? $metrics['target_achievement'] ?? 0),
+                'target_achievement' => $hasTarget && $snapshotAchievement !== null ? (float) $snapshotAchievement : null,
                 'pending_count' => (int) $metrics['pending_count'],
                 'processing_count' => (int) $metrics['processing_count'],
                 'cancelled_count' => (int) $metrics['cancelled_count'],
@@ -265,15 +286,20 @@ class EisService
         return $detail;
     }
 
-    private function targetAchievementFor(DimStaff $staff, string $period, float $totalSales, int $transactionCount): float
+    private function targetAchievementFor(DimStaff $staff, string $period, float $totalSales, int $transactionCount): ?float
     {
         $target = StaffTarget::query()->where('employee_id', $staff->id)->where('period', $period)->first();
         $salesTarget = (float) ($target?->sales_target ?? 0);
         $transactionTarget = (int) ($target?->transaction_target ?? 0);
 
+        // Tanpa target: kembalikan null agar UI menampilkan "Belum ada target" (bukan 0% palsu).
+        if ($salesTarget <= 0 && $transactionTarget <= 0) {
+            return null;
+        }
+
         $achievement = $salesTarget > 0
             ? ($totalSales / $salesTarget) * 100
-            : ($transactionTarget > 0 ? ($transactionCount / $transactionTarget) * 100 : 0);
+            : ($transactionCount / $transactionTarget) * 100;
 
         return round($achievement, 2);
     }
@@ -542,6 +568,7 @@ class EisService
         try {
             $rows = 0;
             $period = now()->format('Y-m');
+            $this->ensureCurrentPeriodTargets($period);
 
             if ($fresh) {
                 // --fresh hanya membangun ulang dimensi/fakta ETL dan riwayat etl_runs.
@@ -914,11 +941,18 @@ class EisService
         $salesTarget = (float) ($target?->sales_target ?? 0);
         $transactionTarget = (int) ($target?->transaction_target ?? 0);
 
-        $achievement = $salesTarget > 0
-            ? ($metrics['total_sales'] / $salesTarget) * 100
-            : ($transactionTarget > 0 ? ($metrics['transactions_count'] / $transactionTarget) * 100 : 0);
+        $hasTarget = $salesTarget > 0 || $transactionTarget > 0;
+        $achievement = null;
+        if ($salesTarget > 0) {
+            $achievement = round(((float) $metrics['total_sales'] / $salesTarget) * 100, 2);
+        } elseif ($transactionTarget > 0) {
+            $achievement = round(((int) $metrics['transactions_count'] / $transactionTarget) * 100, 2);
+        }
+        // Tanpa target: achievement null di memori (UI tampil "Belum ada target", bukan 0%).
+        // Disimpan 0.00 di DB untuk kompatibilitas kolom NOT NULL; pembacaan selalu cek keberadaan target.
 
-        $metrics['target_achievement'] = round($achievement, 2);
+        $metrics['target_achievement'] = $achievement;
+        $metrics['has_target'] = $hasTarget;
         $metrics['status'] = $this->statusFor($metrics);
         $this->syncExceptions($staff, $period, $metrics);
 
@@ -931,8 +965,9 @@ class EisService
                 'restock_submitted' => $metrics['restock_submitted'],
                 'restock_approved' => $metrics['restock_approved'],
                 'evaluations_count' => $metrics['evaluations_count'],
-                'avg_response_hours' => $metrics['avg_response_hours'],
-                'target_achievement' => $metrics['target_achievement'],
+                // null -> 0.00 untuk kolom NOT NULL lama; UI menampilkan "-" saat tidak ada sampel respons.
+                'avg_response_hours' => $metrics['avg_response_hours'] ?? 0,
+                'target_achievement' => $achievement ?? 0,
                 'performance_score' => $scoreRow === null ? null : (float) $scoreRow['score'],
                 'rank' => $scoreRow === null ? null : (int) $scoreRow['rank'],
                 'status' => $metrics['status'],
@@ -993,7 +1028,9 @@ class EisService
                 ->map(fn (Transaction $row) => max(0, $row->created_at->diffInHours($row->confirmed_at)));
         }
 
-        $responseHours = $restockResponse->toBase()->merge($txResponse->toBase())->avg() ?? 0;
+        $responseSamples = $restockResponse->toBase()->merge($txResponse->toBase());
+        $hasResponseSamples = $responseSamples->isNotEmpty();
+        $responseHours = $hasResponseSamples ? (float) $responseSamples->avg() : null;
 
         $evaluations = StaffActivityLog::query()
             ->where('employee_id', $staff->id)
@@ -1001,10 +1038,45 @@ class EisService
             ->whereBetween('occurred_at', [$start, $end])
             ->count();
 
+        // Aktivitas nyata (bukan hanya log): transaksi dikonfirmasi/diselesaikan,
+        // restock diajukan/diputuskan, atau evaluasi pemasok dalam N hari terakhir.
+        $inactiveDays = (int) config('eis.exception.inactive_days', 7);
+        $inactiveSince = now()->subDays($inactiveDays);
         $hasRecentActivity = StaffActivityLog::query()
             ->where('employee_id', $staff->id)
-            ->where('occurred_at', '>=', now()->subDays((int) config('eis.exception.inactive_days', 7)))
+            ->whereIn('activity_type', [
+                'transaction_processed',
+                'transaction_confirmed',
+                'restock_requested',
+                'restock_decided',
+                'supplier_evaluated',
+            ])
+            ->where('occurred_at', '>=', $inactiveSince)
             ->exists();
+
+        if (! $hasRecentActivity) {
+            $hasRecentActivity = RestockRequest::query()
+                ->where('employee_id', $staff->id)
+                ->where(function (Builder $query) use ($inactiveSince): void {
+                    $query->where('created_at', '>=', $inactiveSince)
+                        ->orWhere('updated_at', '>=', $inactiveSince);
+                })
+                ->exists();
+        }
+
+        if (! $hasRecentActivity && $employee) {
+            $hasRecentActivity = Transaction::query()
+                ->where('employee_id', $this->logger->transactionEmployeeValue($employee))
+                ->where(function (Builder $query) use ($inactiveSince): void {
+                    $query->whereIn('status', [Transaction::STATUS_COMPLETED, Transaction::STATUS_PROCESSING, Transaction::STATUS_CANCELLED])
+                        ->where(function (Builder $inner) use ($inactiveSince): void {
+                            $inner->where('confirmed_at', '>=', $inactiveSince)
+                                ->orWhere('updated_at', '>=', $inactiveSince)
+                                ->orWhere('created_at', '>=', $inactiveSince);
+                        });
+                })
+                ->exists();
+        }
 
         // Jumlah pembatalan transaksi staf ini di periode (untuk ringkasan/audit).
         $cancelledCount = 0;
@@ -1022,10 +1094,12 @@ class EisService
             'avg_order_value' => $transactionCount > 0 ? round($totalSales / $transactionCount, 2) : 0,
             'restock_submitted' => $submitted,
             'restock_approved' => $approved,
-            'approval_rate' => $submitted > 0 ? round($approved / $submitted * 100, 2) : 0,
+            // Tanpa data restock: null (tampilkan "-"), bukan 100% palsu.
+            'approval_rate' => $submitted > 0 ? round($approved / $submitted * 100, 2) : null,
             'rejection_rate' => $submitted > 0 ? round($rejected / $submitted * 100, 2) : 0,
             'evaluations_count' => (int) $evaluations,
-            'avg_response_hours' => round((float) $responseHours, 2),
+            // Tanpa sampel respons: null (tampilkan "-"), bukan 0 jam palsu.
+            'avg_response_hours' => $hasResponseSamples ? round($responseHours, 2) : null,
             'has_recent_activity' => $hasRecentActivity,
             'cancelled_count' => (int) $cancelledCount,
             'pending_count' => (int) $pendingCount,
@@ -1065,18 +1139,24 @@ class EisService
     {
         $red = (float) config('eis.target.red_below', 70);
         $yellow = (float) config('eis.target.yellow_below', 90);
-        $achievement = (float) $metrics['target_achievement'];
+        $achievement = $metrics['target_achievement'] ?? null;
+
+        // Capaian dinilai hanya bila ada target; tanpa target tidak memicu merah/kuning palsu.
+        $hasAchievement = $achievement !== null;
+        $achievementValue = (float) ($achievement ?? 0);
+        $rejectionRate = (float) ($metrics['rejection_rate'] ?? 0);
+        $avgResponse = $metrics['avg_response_hours'] ?? null;
 
         if (
-            $achievement < $red
-            || (float) $metrics['rejection_rate'] > (float) config('eis.exception.rejected_rate_above', 50)
-            || (float) $metrics['avg_response_hours'] > (float) config('eis.exception.response_hours_above', 24)
+            ($hasAchievement && $achievementValue < $red)
+            || $rejectionRate > (float) config('eis.exception.rejected_rate_above', 50)
+            || ($avgResponse !== null && (float) $avgResponse > (float) config('eis.exception.response_hours_above', 24))
             || ! $metrics['has_recent_activity']
         ) {
             return 'red';
         }
 
-        return $achievement < $yellow ? 'yellow' : 'green';
+        return ($hasAchievement && $achievementValue < $yellow) ? 'yellow' : 'green';
     }
 
     /**
@@ -1086,31 +1166,46 @@ class EisService
     {
         $red = (float) config('eis.target.red_below', 70);
         $yellow = (float) config('eis.target.yellow_below', 90);
-        $achievement = (float) $metrics['target_achievement'];
+        $achievement = $metrics['target_achievement'] ?? null;
 
-        if ($achievement < $red) {
-            $this->upsertException($staff, $period, 'target_achievement', 'danger',
-                'Capaian target hanya '.number_format($achievement, 2).'% (di bawah '.number_format($red, 0).'%).');
-        } elseif ($achievement < $yellow) {
-            $this->upsertException($staff, $period, 'target_achievement', 'warning',
-                'Capaian target '.number_format($achievement, 2).'% (di bawah '.number_format($yellow, 0).'%).');
+        // Tanpa target: jangan buat exception capaian 0% palsu; tutup exception target lama.
+        if ($achievement !== null) {
+            $achievement = (float) $achievement;
+            if ($achievement < $red) {
+                $this->upsertException($staff, $period, 'target_achievement', 'danger',
+                    'Capaian target hanya '.number_format($achievement, 2).'% (di bawah '.number_format($red, 0).'%).');
+            } elseif ($achievement < $yellow) {
+                $this->upsertException($staff, $period, 'target_achievement', 'warning',
+                    'Capaian target '.number_format($achievement, 2).'% (di bawah '.number_format($yellow, 0).'%).');
+            } else {
+                $this->resolveExceptionByType($staff, $period, 'target_achievement');
+            }
+        } else {
+            $this->resolveExceptionByType($staff, $period, 'target_achievement');
         }
 
-        if ((float) $metrics['rejection_rate'] > (float) config('eis.exception.rejected_rate_above', 50)) {
+        $rejectionRate = (float) ($metrics['rejection_rate'] ?? 0);
+        if ($rejectionRate > (float) config('eis.exception.rejected_rate_above', 50)) {
             $this->upsertException($staff, $period, 'restock_rejected', 'danger',
-                'Restock ditolak '.number_format((float) $metrics['rejection_rate'], 2).'% pada periode ini.');
+                'Restock ditolak '.number_format($rejectionRate, 2).'% pada periode ini.');
+        } else {
+            $this->resolveExceptionByType($staff, $period, 'restock_rejected');
         }
 
-        if ((float) $metrics['avg_response_hours'] > (float) config('eis.exception.response_hours_above', 24)) {
+        $avgResponse = $metrics['avg_response_hours'] ?? null;
+        if ($avgResponse !== null && (float) $avgResponse > (float) config('eis.exception.response_hours_above', 24)) {
             $this->upsertException($staff, $period, 'slow_response', 'warning',
-                'Rata-rata respons '.number_format((float) $metrics['avg_response_hours'], 2).' jam.');
+                'Rata-rata respons '.number_format((float) $avgResponse, 2).' jam.');
+        } else {
+            $this->resolveExceptionByType($staff, $period, 'slow_response');
         }
 
         if (! $metrics['has_recent_activity']) {
             $this->upsertException($staff, $period, 'inactive', 'danger',
                 'Tidak ada aktivitas dalam '.config('eis.exception.inactive_days', 7).' hari terakhir.');
+        } else {
+            $this->resolveExceptionByType($staff, $period, 'inactive');
         }
-
     }
 
     private function upsertException(
@@ -1120,6 +1215,7 @@ class EisService
         string $severity,
         string $message
     ): void {
+        // Idempoten per staf+jenis+periode: perbarui exception aktif yang sama, jangan duplikasi.
         $exception = EisException::query()->firstOrNew([
             'employee_id' => $staff->id,
             'period' => $period,
@@ -1131,6 +1227,17 @@ class EisService
         }
 
         $exception->forceFill(['severity' => $severity, 'message' => $message, 'resolved_at' => null])->save();
+    }
+
+    private function resolveExceptionByType(DimStaff $staff, string $period, string $type): void
+    {
+        // Tutup otomatis exception aktif bila kondisi sudah tidak terpenuhi.
+        EisException::query()
+            ->where('employee_id', $staff->id)
+            ->where('period', $period)
+            ->where('type', $type)
+            ->whereNull('resolved_at')
+            ->update(['resolved_at' => now()]);
     }
 
     /**
@@ -1272,8 +1379,20 @@ class EisService
             $default = config('eis.criteria.'.$criterion->code, []);
             $metric = $default['metric'] ?? 'total_sales';
 
+            // Kumpulkan nilai nyata (non-null). Nilai null = "belum ada data" (mis. belum ada restock/respons),
+            // jadi diisi nilai netral (rata-rata nilai yang ada) agar tidak jadi 100%/0 jam palsu di SAW.
+            $realValues = [];
             foreach ($staffList as $staff) {
-                $decisionMatrix[$staff->id][$key] = (float) ($metricsById[$staff->id][$metric] ?? 0);
+                $value = $metricsById[$staff->id][$metric] ?? null;
+                if ($value !== null) {
+                    $realValues[] = (float) $value;
+                }
+            }
+            $neutral = $realValues === [] ? 0.0 : (array_sum($realValues) / count($realValues));
+
+            foreach ($staffList as $staff) {
+                $value = $metricsById[$staff->id][$metric] ?? null;
+                $decisionMatrix[$staff->id][$key] = $value === null ? $neutral : (float) $value;
             }
 
             $weights[$key] = (float) $criterion->weight;
@@ -1289,5 +1408,60 @@ class EisService
         $formatted = rtrim(rtrim($formatted, '0'), '.');
 
         return $formatted === '' ? '0' : $formatted;
+    }
+
+    private function hasTargetFor(DimStaff $staff, string $period): bool
+    {
+        $target = StaffTarget::query()->where('employee_id', $staff->id)->where('period', $period)->first();
+
+        return $target !== null && ((float) $target->sales_target > 0 || (int) $target->transaction_target > 0);
+    }
+
+    /**
+     * Pastikan target periode berjalan ada (idempoten).
+     * Dipanggil oleh eis:sync agar capaian tidak 0% palsu karena target kosong.
+     * Sumber: target periode sebelumnya per staf; jika belum ada, baseline dari omzet aktual periode berjalan.
+     */
+    private function ensureCurrentPeriodTargets(string $period): void
+    {
+        $period = $this->normalizePeriod($period);
+        $start = $this->periodAnchor($period);
+        $previous = $start->copy()->subMonth()->format('Y-m');
+
+        foreach ($this->sourceEmployees() as $employee) {
+            $existing = StaffTarget::query()->where('employee_id', $employee->id)->where('period', $period)->first();
+            if ($existing && ((float) $existing->sales_target > 0 || (int) $existing->transaction_target > 0)) {
+                continue;
+            }
+
+            $prev = StaffTarget::query()->where('employee_id', $employee->id)->where('period', $previous)->first();
+            $salesTarget = (float) ($prev?->sales_target ?? 0);
+            $transactionTarget = (int) ($prev?->transaction_target ?? 0);
+
+            if ($salesTarget <= 0 && $transactionTarget <= 0) {
+                // Baseline konservatif: omzet/transaksi aktual bulan berjalan (bila ada), dibulatkan.
+                $actual = $this->completedTransactionQuery($employee)
+                    ->whereBetween('date', $this->periodBounds($period))
+                    ->selectRaw('COALESCE(SUM(total),0) as omzet, COUNT(*) as cnt')
+                    ->first();
+                $actualSales = (float) ($actual->omzet ?? 0);
+                $actualCount = (int) ($actual->cnt ?? 0);
+                $salesTarget = $actualSales > 0 ? (ceil($actualSales / 100000) * 100000) : 0;
+                $transactionTarget = $actualCount > 0 ? $actualCount : 0;
+            }
+
+            // Jangan buat target nol kosong (biarkan "Belum ada target" tampil jujur).
+            if ($salesTarget <= 0 && $transactionTarget <= 0) {
+                continue;
+            }
+
+            StaffTarget::query()->updateOrCreate(
+                ['employee_id' => $employee->id, 'period' => $period],
+                [
+                    'sales_target' => $salesTarget,
+                    'transaction_target' => $transactionTarget,
+                ]
+            );
+        }
     }
 }
